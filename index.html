@@ -74,9 +74,10 @@ ol.steps{margin:0;padding-left:20px;display:grid;gap:6px}
     <h2>Pitch size</h2>
     <label class="f">Pitch<select id="selPreset"></select></label>
     <div class="grid2">
-      <label class="f">Length · touchline (m)<input type="number" id="inL" step="0.1" inputmode="decimal"></label>
-      <label class="f">Width · goal line (m)<input type="number" id="inW" step="0.1" inputmode="decimal"></label>
+      <label class="f">Length · touchline (m)<input type="text" id="inL" inputmode="decimal" autocomplete="off" enterkeyhint="done"></label>
+      <label class="f">Width · goal line (m)<input type="text" id="inW" inputmode="decimal" autocomplete="off" enterkeyhint="done"></label>
     </div>
+    <p class="small bad-t" id="sizeErr" hidden></p>
     <div class="preview" id="preview"></div>
     <p class="small muted">Junior sizes are typical Football Victoria sizes and vary by association. Change the numbers if your competition uses something different.</p>
   </section>
@@ -136,10 +137,12 @@ const $=id=>document.getElementById(id);
 const fmt=(v,d=1)=>Number(v).toFixed(d);
 
 /* ---------------- Home screen ---------------- */
-function renderHome(){
+function renderHome(fillInputs=true){
   let o=''; PRESETS.forEach(([g,l])=>{ o+=`<optgroup label="${g}">`+l.map(([n,L,W])=>`<option value="${n}|${L}|${W}" ${S.name===n?'selected':''}>${n} — ${L} × ${W} m</option>`).join('')+'</optgroup>'; });
   o+=`<option value="custom" ${S.name==='Custom'?'selected':''}>Custom size</option>`;
-  $('selPreset').innerHTML=o; $('inL').value=S.L; $('inW').value=S.W;
+  $('selPreset').innerHTML=o;
+  if(fillInputs){ $('inL').value=S.L; $('inW').value=S.W; }
+  $('btnStart').textContent=`Start AR · ${S.L} × ${S.W} m`;
   $('preview').innerHTML=pitchSvg(S.L,S.W);
   const d=Math.hypot(S.L,S.W); $('tAC').textContent=`should be ${fmt(d,2)}`; $('tBD').textContent=`should be ${fmt(d,2)}`;
 }
@@ -158,9 +161,24 @@ function pitchSvg(L,W){
     <text x="${cx}" y="${y+h+34}" fill="var(--muted)" font-family="var(--f-num)" font-size="12" text-anchor="middle">${W} m goal line × ${L} m touchline</text>
   </svg>`;
 }
-$('selPreset').onchange=e=>{ const v=e.target.value; if(v==='custom') S.name='Custom'; else { const [n,L,W]=v.split('|'); Object.assign(S,{name:n,L:+L,W:+W}); } save(); renderHome(); };
-$('inL').onchange=e=>{ const v=+e.target.value; if(v>=10&&v<=130){ S.L=v; S.name='Custom'; save(); renderHome(); } };
-$('inW').onchange=e=>{ const v=+e.target.value; if(v>=10&&v<=100){ S.W=v; S.name='Custom'; save(); renderHome(); } };
+let sizeOk=true, arOk=false;
+$('selPreset').onchange=e=>{ const v=e.target.value;
+  if(v==='custom'){ S.name='Custom'; save(); renderHome(false); const i=$('inL'); i.focus(); i.select(); return; }
+  const [n,L,W]=v.split('|'); Object.assign(S,{name:n,L:+L,W:+W}); save(); setSizeErr(''); renderHome(); };
+// Accept "72", "72.5" or "72,5"; update live as you type so closing the keyboard any way still keeps the value
+const num = t => { const v=parseFloat(String(t).trim().replace(',','.')); return isFinite(v)?v:NaN; };
+function onSize(){
+  const L=num($('inL').value), W=num($('inW').value);
+  if(!(L>=5 && L<=150)) return setSizeErr('Length must be between 5 and 150 m.');
+  if(!(W>=5 && W<=120)) return setSizeErr('Width must be between 5 and 120 m.');
+  if(W>L) return setSizeErr('Width (goal line) should not be longer than the length (touchline).');
+  setSizeErr('');
+  const match=PRESETS.flatMap(([,l])=>l).find(([,pl,pw])=>pl===L&&pw===W);
+  Object.assign(S,{L,W,name: match?match[0]:'Custom'}); save(); renderHome(false);
+}
+function setSizeErr(msg){ const e=$('sizeErr'); e.textContent=msg; e.hidden=!msg; sizeOk=!msg; $('btnStart').disabled=!(arOk&&sizeOk); }
+['inL','inW'].forEach(id=>{ $(id).addEventListener('input',onSize); $(id).addEventListener('change',onSize);
+  $(id).addEventListener('keydown',e=>{ if(e.key==='Enter') e.target.blur(); }); });
 ['mAC','mBD'].forEach(id=>$(id).addEventListener('input',verdict));
 function verdict(){
   const ac=+$('mAC').value, bd=+$('mBD').value, v=$('verdict');
@@ -181,7 +199,7 @@ renderHome();
   let ok=false; try{ ok=await navigator.xr.isSessionSupported('immersive-ar'); }catch(e){}
   if(!ok){ sup.textContent='AR is not available on this phone. Install “Google Play Services for AR” from the Play Store and use Chrome.'; return; }
   sup.className='note'; sup.style.borderColor='var(--good)'; sup.textContent='AR is ready. You’ll need 4 cones, and a tape measure for the final check.';
-  $('btnStart').disabled=false;
+  arOk=true; $('btnStart').disabled=!sizeOk;
 })();
 
 /* ---------------- AR scene ---------------- */
@@ -246,6 +264,7 @@ function cornerWorld(k){
 }
 
 async function startAR(){
+  if(document.activeElement) document.activeElement.blur(); onSize(); if(!sizeOk) return;
   if(!renderer) initThree();
   const overlay=$('ar');
   try{

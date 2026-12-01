@@ -1,5 +1,5 @@
 // Network first (so updates show straight away), cache as an offline fallback at the ground.
-const CACHE = 'pitch-marker-v3';
+const CACHE = 'pitch-marker-v4';
 const FILES = ['./', './index.html', './manifest.json', './icon.svg', './vendor/three.min.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
