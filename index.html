@@ -8,13 +8,12 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon.svg">
-<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
 <style>
-/* Layout: one-column field tool, step tabs pinned to the bottom for thumb use, big numbers readable in sunlight */
+/* Layout: a single linear wizard. Progress strip on top, one instruction card, camera, one big action button pinned to the bottom. */
 :root{
   --bg:#f3f6f1; --surface:#ffffff; --surface2:#e8eee6; --ink:#10241a; --muted:#56685c; --rule:#cfd9d0;
-  --turf:#1f6b3a; --turf2:#2a7d47; --paint:#ffffff; --cone:#e2560f; --good:#17844a; --warn:#b86e00; --bad:#bf3328;
+  --turf:#1f6b3a; --paint:#ffffff; --cone:#e2560f; --sight:#ffd34d; --good:#17844a; --warn:#b86e00; --bad:#bf3328;
   --f-display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
   --f-body:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --f-num:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
@@ -22,884 +21,312 @@
 }
 @media (prefers-color-scheme:dark){:root{
   --bg:#0c1511; --surface:#14211a; --surface2:#1c2c23; --ink:#e4eee7; --muted:#93a79a; --rule:#2a3c31;
-  --turf:#1d5e35; --turf2:#246c3f; --paint:#f2f7f3; --cone:#ff7b36; --good:#3fbf74; --warn:#e5a23a; --bad:#ef6a5d; color-scheme:dark}}
+  --turf:#1d5e35; --paint:#f2f7f3; --cone:#ff7b36; --good:#3fbf74; --warn:#e5a23a; --bad:#ef6a5d; color-scheme:dark}}
 *{box-sizing:border-box}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 var(--f-body);-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f-body);-webkit-text-size-adjust:100%}
 [hidden]{display:none!important}
-header.top{position:sticky;top:0;z-index:5;background:var(--turf);color:var(--paint);
-  padding:calc(env(safe-area-inset-top,0px) + 10px) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));
-  display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-header.top h1{font:700 24px/1 var(--f-display);letter-spacing:.02em;margin:0;text-transform:uppercase}
-header.top .sub{font-size:12px;opacity:.85}
-.gps{margin-left:auto;display:flex;align-items:center;gap:8px;font:500 12px/1.2 var(--f-num);background:rgba(0,0,0,.18);padding:6px 10px;border-radius:999px}
-.dot{width:10px;height:10px;border-radius:50%;background:#999;flex:none}
-.dot.good{background:#4be08a}.dot.ok{background:#ffc247}.dot.bad{background:#ff6b5e}
-main{padding:16px max(16px,env(safe-area-inset-right,0px)) calc(96px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));max-width:720px;margin:0 auto;display:grid;gap:16px}
-section.card{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:16px;display:grid;gap:12px;min-width:0}
-h2{font:700 22px/1.1 var(--f-display);text-transform:uppercase;letter-spacing:.03em;margin:0;text-wrap:balance}
-h3{font:600 15px/1.3 var(--f-body);margin:0}
+header{background:var(--turf);color:var(--paint);padding:calc(env(safe-area-inset-top,0px) + 10px) max(16px,env(safe-area-inset-right,0px)) 10px max(16px,env(safe-area-inset-left,0px));display:flex;align-items:center;gap:10px}
+header h1{font:700 22px/1 var(--f-display);letter-spacing:.03em;margin:0;text-transform:uppercase}
+header button{margin-left:auto;background:rgba(0,0,0,.2);color:var(--paint);border:0;font:500 13px var(--f-num);padding:7px 12px;border-radius:999px}
+.progress{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;padding:10px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));max-width:640px;margin:0 auto}
+.progress div{text-align:center;font:700 15px/1 var(--f-display);letter-spacing:.04em;color:var(--muted);padding-bottom:6px;border-bottom:4px solid var(--rule)}
+.progress div.done{color:var(--good);border-color:var(--good)}
+.progress div.cur{color:var(--ink);border-color:var(--cone)}
+main{padding:12px max(16px,env(safe-area-inset-right,0px)) calc(110px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));max-width:640px;margin:0 auto;display:grid;gap:12px}
+.card{background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:16px;display:grid;gap:12px;min-width:0}
+.eyebrow{font:600 12px/1 var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+h2{font:700 30px/1 var(--f-display);text-transform:uppercase;letter-spacing:.02em;margin:0}
 p{margin:0}
-.muted{color:var(--muted)}
-.small{font-size:13px}
-.eyebrow{font:600 11px/1 var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:var(--turf2)}
-@media (prefers-color-scheme:dark){.eyebrow{color:var(--good)}}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--muted)} .small{font-size:14px}
+.say{font-size:17px;line-height:1.45;min-width:0}
+.big{font:700 1.1em var(--f-num)}
+.howto{display:grid;grid-template-columns:120px 1fr;gap:14px;align-items:center}
+.howto svg{width:100%;height:auto;display:block}
+label.f{display:grid;gap:4px;font-size:14px;color:var(--muted)}
+input[type=number],select{font:500 17px var(--f-num);padding:12px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;min-width:0}
+select{font-family:var(--f-body);font-size:16px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-label.f{display:grid;gap:4px;font-size:13px;color:var(--muted)}
-input[type=number],select{font:500 16px var(--f-num);padding:10px 12px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);width:100%;min-width:0}
-button{font:600 15px var(--f-body);border-radius:8px;border:1px solid var(--rule);background:var(--surface2);color:var(--ink);padding:12px 16px;cursor:pointer;touch-action:manipulation}
-button.primary{background:var(--turf);border-color:var(--turf);color:var(--paint)}
-button.cone{background:var(--cone);border-color:var(--cone);color:#fff}
-button.big{padding:16px 18px;font-size:17px;flex:1 1 auto}
-button:disabled{opacity:.45;cursor:not-allowed}
-button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--cone);outline-offset:2px}
-.seg{display:flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
-.seg button{flex:1;border:0;border-radius:0;background:transparent;padding:10px 8px;font-size:14px}
-.seg button[aria-pressed=true]{background:var(--turf);color:var(--paint)}
-.presets{display:grid;gap:8px}
-.preset{display:grid;grid-template-columns:1fr auto;gap:2px 12px;text-align:left;padding:12px 14px;background:var(--bg)}
-.preset[aria-pressed=true]{border-color:var(--turf);box-shadow:inset 0 0 0 2px var(--turf);background:var(--surface)}
-.preset .n{font-weight:600}
-.preset .d{font:500 14px var(--f-num);grid-row:span 2;align-self:center}
-.preset .s{font-size:12px;color:var(--muted);font-weight:400}
-.grp{font:700 16px var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:6px}
-.chips{display:flex;gap:8px;flex-wrap:wrap}
-.chip{display:flex;align-items:center;gap:6px;font-size:13px;padding:6px 10px;border:1px solid var(--rule);border-radius:999px;background:var(--bg)}
-.chip input{accent-color:var(--turf)}
-canvas#map{width:100%;height:340px;display:block;border-radius:8px;background:var(--turf);touch-action:none}
-.stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
-.stat div{background:var(--bg);border-radius:8px;padding:10px 12px}
-.stat b{display:block;font:700 22px/1.1 var(--f-num);font-variant-numeric:tabular-nums}
-.stat span{font-size:12px;color:var(--muted)}
-.big-dist{font:700 64px/1 var(--f-num);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.big-dist small{font-size:24px;margin-left:4px}
-.nav{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}
-.arrow{width:110px;height:110px;border-radius:50%;background:var(--bg);border:2px solid var(--rule);display:grid;place-items:center;position:relative}
-.arrow svg{width:80px;height:80px;transition:transform .25s ease-out}
-.arrow .na{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:11px;color:var(--muted);padding:12px}
-.onmark{background:var(--good)!important;color:#fff}
-.onmark .muted{color:#e9fff1}
-.instr{font:600 17px/1.35 var(--f-body)}
-.instr .num{font-family:var(--f-num)}
-.targets{display:flex;gap:6px;flex-wrap:wrap}
-.targets button{padding:8px 10px;font-size:13px;font-weight:500}
-.targets button[aria-pressed=true]{background:var(--cone);border-color:var(--cone);color:#fff}
-.targets button.done::after{content:" ✓";color:var(--good)}
-.targets button[aria-pressed=true].done::after{color:#fff}
-.note{border-left:4px solid var(--warn);background:var(--bg);padding:10px 12px;border-radius:0 8px 8px 0;font-size:13px}
-.note.good{border-color:var(--good)}
-.result{background:var(--bg);border-radius:8px;padding:12px;display:grid;gap:6px}
-.result .v{font:700 26px/1.1 var(--f-num)}
-.ok-t{color:var(--good)}.warn-t{color:var(--warn)}.bad-t{color:var(--bad)}
-.tri svg{width:100%;max-width:360px;height:auto;display:block}
-nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--rule);
-  display:grid;grid-template-columns:repeat(4,1fr);padding:0 env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
-nav.tabs button{border:0;border-radius:0;background:transparent;padding:10px 4px 12px;display:grid;gap:2px;justify-items:center;font-size:12px;font-weight:500;color:var(--muted)}
-nav.tabs button b{font:700 18px/1 var(--f-display);color:var(--ink)}
-nav.tabs button[aria-current=page]{color:var(--turf2);box-shadow:inset 0 3px 0 var(--cone)}
-@media (prefers-color-scheme:dark){nav.tabs button[aria-current=page]{color:var(--good)}}
-ol.steps{margin:0;padding-left:20px;display:grid;gap:6px}
-table.pts{width:100%;border-collapse:collapse;font-size:13px}
-table.pts td,table.pts th{padding:6px 4px;border-bottom:1px solid var(--rule);text-align:left}
-table.pts td.n{font-family:var(--f-num);text-align:right;font-variant-numeric:tabular-nums}
-.tw{overflow-x:auto}
-.grid-gap{display:grid;gap:12px}
-.sightwrap{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:start}
-@media (max-width:420px){.sightwrap{grid-template-columns:1fr}.cornersvg{max-width:200px}}
-.cornersvg svg{width:100%;height:auto;display:block}
-.camcard{padding:12px}
-.cam{position:relative;width:100%;aspect-ratio:3/4;max-height:70vh;background:#0b1410;border-radius:8px;overflow:hidden}
+button{font:600 16px var(--f-body);border-radius:10px;border:1px solid var(--rule);background:var(--surface2);color:var(--ink);padding:14px 16px;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--cone);outline-offset:2px}
+button:disabled{opacity:.45}
+.sidepick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sidepick button{display:grid;gap:4px;justify-items:center;padding:16px 8px;font-size:15px}
+.sidepick button span{font-size:28px;line-height:1}
+.sidepick button[aria-pressed=true]{background:var(--turf);color:var(--paint);border-color:var(--turf)}
+.cam{position:relative;width:100%;aspect-ratio:3/4;max-height:56vh;background:#0b1410;border-radius:10px;overflow:hidden}
 .cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.camread{position:absolute;left:0;right:0;bottom:0;padding:10px 12px;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;display:grid;gap:2px}
-.camread b{font:700 44px/1 var(--f-num);font-variant-numeric:tabular-nums}
-.camread span{font-size:14px;font-weight:600}
-.camread.on b{color:#5cf09a}
-.camtilt{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--warn);color:#fff;font-weight:600;font-size:13px;padding:6px 12px;border-radius:999px}
-.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;z-index:9;max-width:90vw}
-@media (max-width:420px){.big-dist{font-size:52px}.arrow{width:92px;height:92px}.arrow svg{width:66px;height:66px}}
-@media (prefers-reduced-motion:reduce){.arrow svg{transition:none}}
+.camread{position:absolute;left:0;right:0;bottom:0;padding:12px 14px;background:linear-gradient(transparent,rgba(0,0,0,.8));color:#fff;display:grid;gap:2px}
+.camread b{font:700 46px/1 var(--f-num);font-variant-numeric:tabular-nums}
+.camread span{font-size:16px;font-weight:600}
+.camread.on b,.camread.on span{color:#5cf09a}
+.camstart{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#fff;padding:24px;gap:12px;align-content:center}
+.camstart button{background:var(--cone);color:#fff;border:0;font-size:18px;padding:16px 24px}
+.camtitle{position:absolute;top:0;left:0;right:0;padding:10px 12px;background:linear-gradient(rgba(0,0,0,.7),transparent);color:#fff;font:700 20px/1.1 var(--f-display);text-transform:uppercase;letter-spacing:.03em}
+.camtilt{position:absolute;top:44px;left:50%;transform:translateX(-50%);background:var(--warn);color:#fff;font-weight:600;font-size:14px;padding:6px 12px;border-radius:999px;white-space:nowrap}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--rule);padding:10px max(16px,env(safe-area-inset-right,0px)) calc(10px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));z-index:5}
+.bar .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:auto 1fr;gap:10px}
+.bar .main{background:var(--cone);border-color:var(--cone);color:#fff;font-size:18px;padding:16px}
+.bar .main.next{background:var(--turf);border-color:var(--turf)}
+.result{background:var(--bg);border-radius:8px;padding:12px;display:grid;gap:6px}
+.result .v{font:700 24px/1.1 var(--f-num)}
+.ok-t{color:var(--good)} .warn-t{color:var(--warn)} .bad-t{color:var(--bad)}
+.check{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
+.check .target{font:700 15px var(--f-num);padding-bottom:14px;white-space:nowrap;color:var(--muted)}
+details{font-size:14px} summary{cursor:pointer;font-weight:600}
+details ul{margin:8px 0 0;padding-left:18px;display:grid;gap:4px}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:15px;z-index:9;max-width:90vw;text-align:center}
+@media (max-width:400px){.howto{grid-template-columns:90px 1fr}h2{font-size:26px}.say{font-size:16px}}
 </style>
 </head>
 <body>
-<header class="top">
-  <div>
-    <h1>Pitch Marker</h1>
-    <div class="sub" id="hdrPitch">—</div>
-  </div>
-  <div class="gps" id="gpsBadge" hidden><span class="dot" id="gpsDot"></span><span id="gpsText">GPS off</span></div>
+<header>
+  <h1>Pitch Marker</h1>
+  <button id="btnSize" aria-label="Change pitch size">—</button>
 </header>
+<div class="progress" id="progress"></div>
 
 <main>
-<!-- ============ STEP 1: PITCH ============ -->
-<div id="tab-pitch" class="tab" data-for="pitch">
-  <section class="card">
-    <span class="eyebrow">Step 1</span>
-    <h2>Choose the pitch</h2>
-    <p class="muted small">Typical Football Victoria sizes. Junior sizes vary by association, so check your competition rules and adjust the length and width below if needed.</p>
-    <div class="presets" id="presets"></div>
-    <div class="grid2">
-      <label class="f">Length, touchline (m)<input type="number" id="inL" step="0.1" min="10" max="130" inputmode="decimal"></label>
-      <label class="f">Width, goal line (m)<input type="number" id="inW" step="0.1" min="10" max="100" inputmode="decimal"></label>
-    </div>
-    <div>
-      <h3>Points to mark</h3>
-      <div class="chips" id="groups" style="margin-top:8px"></div>
-    </div>
-    <div class="stat" id="pitchStats"></div>
-  </section>
-  <section class="card">
-    <h3>How the 90° corners are made</h3>
-    <ol class="steps small">
-      <li>Put cones at <b>A</b> and <b>B</b>, measured with a tape along the first line.</li>
-      <li><b>Sight</b> (step 2): stand over A, aim the camera at B, turn 90° and guide your helper to place <b>D</b>. Repeat from B to place <b>C</b>.</li>
-      <li><b>Square</b> (step 3): tape the two diagonals. The app tells you how far to slide C and D until both match.</li>
-      <li>The <b>GPS</b> tab is a backup for roughing out a big field quickly. It is only good to about 1–3 m.</li>
-    </ol>
-  </section>
-</div>
-
-<!-- ============ SIGHT (visual, camera + gyro) ============ -->
-<div id="tab-sight" class="tab" data-for="sight" hidden>
-  <section class="card">
-    <span class="eyebrow">Step 2 · Visual</span>
-    <h2>Sight the 90° corners</h2>
-    <p class="small muted">Works like a surveyor's optical square. Stand over a corner cone, aim the crosshair at the next cone and lock it. Then turn until the screen reads 90.0° and guide your helper into the crosshair.</p>
-    <div class="seg" role="group" aria-label="Sight mode">
-      <button id="modeSet" aria-pressed="true">Set out corners</button>
-      <button id="modeMeasure" aria-pressed="false">Measure a corner</button>
-    </div>
-    <div id="setPanel" class="grid-gap">
-      <div class="seg" role="group" aria-label="Corner">
-        <button data-sc="A" aria-pressed="true">At corner A</button>
-        <button data-sc="B" aria-pressed="false">At corner B</button>
-      </div>
-      <div class="sightwrap">
-        <div id="cornerSvg" class="cornersvg"></div>
-        <ol class="steps small" id="sightSteps"></ol>
-      </div>
-    </div>
-    <div id="measurePanel" class="grid-gap" hidden>
-      <p class="small">Stand over the corner cone. Lock on the cone along one line, then lock on the cone along the other line. The app gives the angle and how far to move the second cone.</p>
-      <label class="f">Distance from the corner to the second cone (m)<input type="number" id="inMeasDist" step="0.1" inputmode="decimal"></label>
-    </div>
-  </section>
-
-  <section class="card camcard">
-    <div class="cam" id="camBox">
+  <section class="card" id="camCard" hidden style="padding:10px">
+    <div class="cam">
       <video id="camVideo" playsinline muted autoplay></video>
       <canvas id="camOverlay"></canvas>
-      <div class="camread" id="camRead"><b id="camAngle">—</b><span id="camHint">Tap Start to open the camera and motion sensor</span></div>
+      <div class="camread" id="camRead"><b id="camAngle"></b><span id="camHint"></span></div>
+      <div class="camtitle" id="camTitle"></div>
       <div class="camtilt" id="camTilt" hidden>Hold the phone upright</div>
-    </div>
-    <div class="row">
-      <button class="big primary" id="btnCamStart">Start</button>
-      <button class="big cone" id="btnLock" disabled>Lock on cone B</button>
-    </div>
-    <div class="row">
-      <button id="btnLockReset">Clear lock</button>
-      <label class="f" style="flex:1;min-width:120px">On-target window
-        <select id="selAngTol"><option value="0.1">±0.1°</option><option value="0.2" selected>±0.2°</option><option value="0.5">±0.5°</option></select>
-      </label>
-      <label class="f" style="flex:1;min-width:120px">Camera view width
-        <select id="selFov"><option value="40">40° (zoomed)</option><option value="50" selected>50° (most phones)</option><option value="60">60°</option><option value="70">70° (wide)</option></select>
-      </label>
-    </div>
-    <div class="result" id="measOut" hidden></div>
-  </section>
-
-  <section class="card">
-    <h3>Getting it accurate</h3>
-    <ul class="steps small">
-      <li>Stand with the phone directly over the corner cone. A tripod or a ranging pole with a phone clamp is best.</li>
-      <li>Sight the base of the far cone or a pole, not the top.</li>
-      <li>Swing back to the locked cone after placing the new one. It should read 0.0° (±0.2°). If not, the sensor has drifted, so lock again and repeat.</li>
-      <li>Phone gyros hold about ±0.3–0.5° over a quick turn. Over 100 m, 0.5° is about 87 cm, so finish with the tape check in the Square tab.</li>
-      <li>Keep away from steel goals, fences and cars while sighting.</li>
-    </ul>
-  </section>
-</div>
-
-<!-- ============ GPS: LAY OUT ============ -->
-<div id="tab-layout" class="tab" data-for="gps" hidden>
-  <section class="card">
-    <span class="eyebrow">GPS method (backup)</span>
-    <h2>Set the first line</h2>
-    <div class="grid2">
-      <label class="f">A → B runs along the
-        <select id="selBase"><option value="goal">Goal line (width)</option><option value="touch">Touchline (length)</option></select>
-      </label>
-      <label class="f">Standing at A facing B, the pitch is on my
-        <select id="selSide"><option value="left">Left</option><option value="right">Right</option></select>
-      </label>
-    </div>
-    <div class="stat">
-      <div><b id="baseLen">—</b><span>A → B length</span></div>
-      <div><b id="sideLen">—</b><span>A → D length</span></div>
-    </div>
-  </section>
-
-  <section class="card" id="capCard">
-    <div class="row" style="justify-content:space-between">
-      <h3 id="capTitle">Corner A</h3><span class="small muted" id="capStatusA">Not set</span>
-    </div>
-    <p class="small muted">Stand on the spot for corner A and put a cone down. Hold the phone still at chest height and capture. The longer you average, the steadier the fix.</p>
-    <div class="row">
-      <button class="big primary" id="btnCapA">Capture corner A</button>
-    </div>
-    <hr style="border:0;border-top:1px solid var(--rule);width:100%;margin:4px 0">
-    <div class="row" style="justify-content:space-between">
-      <h3>Direction point B</h3><span class="small muted" id="capStatusB">Not set</span>
-    </div>
-    <p class="small muted">Walk along the line you want (an existing line, fence or string line is ideal) and stand at roughly where corner B goes. Further away gives a better direction. The app snaps B to the exact distance.</p>
-    <div class="row">
-      <button class="big primary" id="btnCapB">Capture direction B</button>
-    </div>
-
-    <div class="result" id="capLive" hidden>
-      <div class="row" style="justify-content:space-between"><b id="capWhich">Averaging…</b><span class="small muted" id="capTime"></span></div>
-      <div class="stat">
-        <div><b id="capN">0</b><span>fixes</span></div>
-        <div><b id="capAcc">—</b><span>avg. accuracy</span></div>
-        <div><b id="capSpread">—</b><span>spread</span></div>
-      </div>
-      <div class="row">
-        <button class="big cone" id="btnCapSave" disabled>Save point</button>
-        <button id="btnCapCancel">Cancel</button>
-      </div>
-      <p class="small muted">Wait for at least 20 fixes and a spread under 1.5 m if you can.</p>
-    </div>
-  </section>
-
-  <section class="card">
-    <h3>Layout preview</h3>
-    <canvas id="map1" class="mapc" style="width:100%;height:300px;display:block;border-radius:8px;background:var(--turf);touch-action:none"></canvas>
-    <div class="note" id="layoutNote">Capture A and B to lock the pitch.</div>
-  </section>
-</div>
-
-<!-- ============ STEP 3: MARK ============ -->
-<div id="tab-mark" class="tab" data-for="gps" hidden>
-  <section class="card" id="navCard">
-    <span class="eyebrow">GPS · walk to each point</span>
-    <div class="row" style="justify-content:space-between">
-      <h2 id="navTitle">Walk to a point</h2>
-      <select id="selTol" style="width:auto" aria-label="Tolerance"><option value="0.5">±0.5 m</option><option value="1" selected>±1 m</option><option value="2">±2 m</option></select>
-    </div>
-    <div class="targets" id="targets"></div>
-    <div class="nav">
-      <div class="arrow" id="arrowBox">
-        <svg viewBox="0 0 100 100" id="arrowSvg" hidden><path d="M50 6 L80 78 L50 62 L20 78 Z" fill="var(--cone)"/></svg>
-        <div class="na" id="arrowNa">Tap “Compass” for a pointing arrow</div>
-      </div>
-      <div style="min-width:0">
-        <div class="big-dist" id="navDist">—<small>m</small></div>
-        <div class="small muted" id="navBearing"></div>
-      </div>
-    </div>
-    <div class="instr" id="navInstr">Lock the pitch in step 2 first.</div>
-    <div class="row">
-      <button class="big cone" id="btnPlaced">Cone placed here</button>
-      <button id="btnCompass">Compass</button>
+      <div class="camstart" id="camStart"><p>The camera and motion sensor are used to sight the cones.</p><button id="btnCamStart">Turn on camera</button></div>
     </div>
   </section>
   <section class="card">
-    <canvas id="map"></canvas>
-    <div class="row small muted" style="justify-content:space-between">
-      <span>Orange: points to mark · Blue dot: you · ✕: cones placed</span>
-      <label class="chip"><input type="checkbox" id="chkSim"> Practice mode (tap map to move)</label>
-    </div>
-  </section>
-</div>
-
-<!-- ============ STEP 4: SQUARE ============ -->
-<div id="tab-check" class="tab" data-for="check" hidden>
-  <section class="card">
-    <span class="eyebrow">Step 3</span>
-    <h2>Square the corners to 90°</h2>
-    <p class="small muted">Use a tape measure. This removes the GPS error and leaves you with true right angles.</p>
+    <span class="eyebrow" id="stepNo"></span>
+    <h2 id="stepTitle"></h2>
+    <div class="howto" id="howto"><div id="diagram"></div><div class="say" id="say"></div></div>
+    <div id="extra" style="display:grid;gap:12px"></div>
   </section>
 
-  <section class="card">
-    <h3>Check 1: Diagonals (whole pitch)</h3>
-    <p class="small">If the four sides are the right length and both diagonals are equal, every corner is 90°.</p>
-    <div class="result"><span class="small muted">Both diagonals should measure</span><span class="v" id="diagTarget">—</span></div>
-    <div class="grid2">
-      <label class="f">Measured A → C (m)<input type="number" id="inD1" step="0.01" inputmode="decimal"></label>
-      <label class="f">Measured B → D (m)<input type="number" id="inD2" step="0.01" inputmode="decimal"></label>
-    </div>
-    <div class="result" id="diagOut"><span class="muted small">Enter both diagonals.</span></div>
-  </section>
 
-  <section class="card">
-    <h3>Check 2: 3‑4‑5 triangle (single corner)</h3>
-    <div class="row">
-      <label class="f" style="flex:1">Triangle size
-        <select id="selTri"></select>
-      </label>
-    </div>
-    <div class="tri" id="triSvg"></div>
-    <ol class="steps small" id="triSteps"></ol>
-    <label class="f">Measured diagonal (m)<input type="number" id="inTri" step="0.01" inputmode="decimal"></label>
-    <div class="result" id="triOut"><span class="muted small">Enter the measured diagonal.</span></div>
+  <section class="card" id="tips" hidden>
+    <details>
+      <summary>Tips for accurate sighting</summary>
+      <ul>
+        <li>Stand with the phone directly above the cone. A camera tripod is best.</li>
+        <li>Aim at the bottom of the cone, not the top.</li>
+        <li>Hold still when you tap Lock. The app won't lock while you're moving.</li>
+        <li>Keep away from steel goals, fences and cars.</li>
+        <li>Phone sensors are good to about ±0.5°. The tape check at the end fixes what's left.</li>
+      </ul>
+    </details>
   </section>
-
-  <section class="card">
-    <h3>GPS check of placed cones</h3>
-    <p class="small muted">Rough only (a few degrees), from the positions you saved with “Cone placed here”.</p>
-    <div class="tw"><table class="pts" id="gpsAngles"></table></div>
-  </section>
-
-  <section class="card">
-    <h3>Coordinates</h3>
-    <div class="tw"><table class="pts" id="coordTable"></table></div>
-    <div class="row">
-      <button id="btnCopy">Copy as CSV</button>
-      <button id="btnReset">Start a new pitch</button>
-    </div>
-    <div class="note" id="resetConfirm" hidden>
-      This clears corner A, B and all placed cones. <div class="row" style="margin-top:8px"><button class="cone" id="btnResetYes">Clear everything</button><button id="btnResetNo">Keep</button></div>
-    </div>
-  </section>
-</div>
 </main>
 
-<nav class="tabs" id="tabs">
-  <button data-tab="pitch" aria-current="page"><b>1</b>Pitch</button>
-  <button data-tab="sight"><b>2</b>Sight</button>
-  <button data-tab="check"><b>3</b>Square</button>
-  <button data-tab="gps"><b>GPS</b>Backup</button>
-</nav>
+<div class="bar"><div class="in">
+  <button id="btnBack">Back</button>
+  <button class="main" id="btnMain">Next</button>
+</div></div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
 "use strict";
-/* ---------------- Pitch presets ---------------- */
-const FULL = {pa:[40.32,16.5], ga:[18.32,5.5], spot:11, circle:9.15, goal:7.32};
 const PRESETS = [
-  {id:'u67', grp:'Junior · MiniRoos', name:'U6–U7 · 4v4', L:30, W:20, note:'Typical 25–30 × 15–20 m', f:{}},
-  {id:'u89', grp:'Junior · MiniRoos', name:'U8–U9 · 7v7', L:45, W:30, note:'Typical 40–50 × 30–35 m, penalty area 12 × 5 m', f:{pa:[12,5], goal:3.66}},
-  {id:'u1011', grp:'Junior · MiniRoos', name:'U10–U11 · 9v9', L:65, W:45, note:'Typical 60–70 × 40–50 m, penalty area 20 × 10 m', f:{pa:[20,10], goal:5}},
-  {id:'u1213', grp:'Junior · 11v11', name:'U12–U13 · 11v11', L:82, W:55, note:'Reduced 11v11, often 75–90 × 50–60 m', f:FULL},
-  {id:'u14', grp:'Junior · 11v11', name:'U14 and older · 11v11', L:100, W:64, note:'Full size junior', f:FULL},
-  {id:'s100', grp:'Senior', name:'Senior · standard', L:100, W:64, note:'Common club and league size', f:FULL},
-  {id:'s105', grp:'Senior', name:'Senior · international', L:105, W:68, note:'FIFA recommended', f:FULL},
-  {id:'s95', grp:'Senior', name:'Senior · compact', L:95, W:60, note:'Laws allow 90–120 × 45–90 m', f:FULL},
+  ['Junior · MiniRoos', [['U6–U7 · 4v4',30,20],['U8–U9 · 7v7',45,30],['U10–U11 · 9v9',65,45]]],
+  ['Junior · 11v11', [['U12–U13 · 11v11',82,55],['U14 and older · 11v11',100,64]]],
+  ['Senior', [['Senior · standard',100,64],['Senior · international',105,68],['Senior · compact',95,60]]],
 ];
-const GROUPS = [
-  {id:'corners', label:'Corners'}, {id:'halfway', label:'Halfway line'}, {id:'boxes', label:'Penalty & goal areas'},
-  {id:'spots', label:'Centre & penalty spots'}, {id:'goals', label:'Goal posts'}];
-
-/* ---------------- State ---------------- */
-const DEF = {presetId:'s100', L:100, W:64, groups:{corners:true,halfway:true,boxes:false,spots:true,goals:false},
-  base:'goal', side:'left', A:null, B:null, placed:{}, target:'A', tol:1, sim:false, sightMode:'set', sightCorner:'A', angTol:0.2, fov:50};
-let S = load();
-function load(){ try{ const j = JSON.parse(localStorage.getItem('pitchMarker.v1')); if(j) return Object.assign({}, DEF, j, {groups:Object.assign({},DEF.groups,j.groups||{})}); }catch(e){} return structuredClone(DEF); }
-function save(){ try{ localStorage.setItem('pitchMarker.v1', JSON.stringify(S)); }catch(e){} }
-const preset = () => PRESETS.find(p => p.id === S.presetId);
-const feat = () => preset() ? preset().f : {};
-
-/* ---------------- Geodesy (WGS84 local tangent plane) ---------------- */
-const WA = 6378137, WE2 = 6.69437999014e-3, D2R = Math.PI/180;
-function radii(lat){ const s = Math.sin(lat*D2R), w = 1 - WE2*s*s; return {M: WA*(1-WE2)/Math.pow(w,1.5), N: WA/Math.sqrt(w)}; }
-let simOrigin = {lat:-37.8136, lon:144.9631};
-function origin(){ return S.A || firstFix || simOrigin; }
-function toENU(p, o=origin()){ const r = radii(o.lat); return {e:(p.lon-o.lon)*D2R*r.N*Math.cos(o.lat*D2R), n:(p.lat-o.lat)*D2R*r.M}; }
-function fromENU(q, o=origin()){ const r = radii(o.lat); return {lat:o.lat + q.n/(r.M*D2R), lon:o.lon + q.e/(r.N*Math.cos(o.lat*D2R)*D2R)}; }
-
-/* ---------------- Pitch geometry ---------------- */
-function dims(){ return S.base==='goal' ? {b:S.W, h:S.L} : {b:S.L, h:S.W}; }
-function frame(){
-  if(!S.A || !S.B) return null;
-  const bq = toENU(S.B, S.A), len = Math.hypot(bq.e, bq.n);
-  if(len < 3) return null;
-  const u = {e:bq.e/len, n:bq.n/len};
-  const v = S.side==='left' ? {e:-u.n, n:u.e} : {e:u.n, n:-u.e};
-  return {u, v, capLen:len, bearing:(Math.atan2(u.e,u.n)/D2R+360)%360};
-}
-// canonical pitch coords: x along touchline 0..L, y along goal line 0..W, origin at corner A
-function canonToBase(x,y){ return S.base==='goal' ? {bx:y, by:x} : {bx:x, by:y}; }
-function points(){
-  const L=S.L, W=S.W, f=feat(), out=[], g=S.groups, {b,h}=dims();
-  const add=(id,label,grp,bx,by)=>out.push({id,label,grp,bx,by});
-  add('A','Corner A','corners',0,0); add('B','Corner B','corners',b,0); add('C','Corner C','corners',b,h); add('D','Corner D','corners',0,h);
-  const c=(id,label,grp,x,y)=>{const q=canonToBase(x,y); add(id,label,grp,q.bx,q.by);};
-  c('H1','Halfway line end 1','halfway',L/2,0); c('H2','Halfway line end 2','halfway',L/2,W);
-  c('CS','Centre spot','spots',L/2,W/2);
-  [[0,1,'End 1'],[L,-1,'End 2']].forEach(([x0,dir,end],i)=>{
-    const n=i+1;
-    if(f.pa){ const [pw,pd]=f.pa; c(`P${n}a`,`Penalty area ${end} · line corner 1`,'boxes',x0,W/2-pw/2); c(`P${n}b`,`Penalty area ${end} · box corner 1`,'boxes',x0+dir*pd,W/2-pw/2);
-      c(`P${n}c`,`Penalty area ${end} · box corner 2`,'boxes',x0+dir*pd,W/2+pw/2); c(`P${n}d`,`Penalty area ${end} · line corner 2`,'boxes',x0,W/2+pw/2); }
-    if(f.ga){ const [gw,gd]=f.ga; c(`G${n}a`,`Goal area ${end} · line corner 1`,'boxes',x0,W/2-gw/2); c(`G${n}b`,`Goal area ${end} · box corner 1`,'boxes',x0+dir*gd,W/2-gw/2);
-      c(`G${n}c`,`Goal area ${end} · box corner 2`,'boxes',x0+dir*gd,W/2+gw/2); c(`G${n}d`,`Goal area ${end} · line corner 2`,'boxes',x0,W/2+gw/2); }
-    if(f.spot) c(`S${n}`,`Penalty spot ${end}`,'spots',x0+dir*f.spot,W/2);
-    if(f.goal){ c(`GP${n}a`,`Goal post ${end} · 1`,'goals',x0,W/2-f.goal/2); c(`GP${n}b`,`Goal post ${end} · 2`,'goals',x0,W/2+f.goal/2); }
-  });
-  return out.filter(p => g[p.grp]);
-}
-function baseToENU(bx,by,F){ return {e:F.u.e*bx + F.v.e*by, n:F.u.n*bx + F.v.n*by}; } // relative to A
-function shortId(p){ return p.id.replace(/^GP/,'Post ').replace(/^H/,'Half ').replace(/^CS$/,'Centre').replace(/^S(\d)$/,'Spot $1').replace(/^P(\d)(.)$/,'PA$1·$2').replace(/^G(\d)(.)$/,'GA$1·$2'); }
-
-/* ---------------- GPS ---------------- */
-let watchId=null, firstFix=null, live=null, recent=[], cap=null, simPos=null, simTimer=null;
-function onFix(p){
-  const fx = {lat:p.coords.latitude, lon:p.coords.longitude, acc:p.coords.accuracy||5, t:Date.now()};
-  if(!firstFix) firstFix = {lat:fx.lat, lon:fx.lon};
-  if(live && recent.length){ const q=toENU(fx,{lat:live.lat,lon:live.lon}); if(Math.hypot(q.e,q.n)>4) recent=[]; } // moved: restart smoothing
-  recent.push(fx); recent = recent.filter(f => fx.t - f.t < 3000).slice(-5); // smooth only the last few seconds so walking isn't laggy
-  live = wmean(recent); live.t = fx.t; live.rawAcc = fx.acc;
-  if(cap){ cap.samples.push(fx); updateCap(); }
-  updateGpsBadge(); renderNav(); drawAll();
-}
-function wmean(arr){ let sw=0, la=0, lo=0, sa=0; arr.forEach(f=>{const w=1/Math.max(f.acc,0.5)**2; sw+=w; la+=f.lat*w; lo+=f.lon*w; sa+=f.acc;}); return {lat:la/sw, lon:lo/sw, acc:sa/arr.length}; }
-function startGps(){
-  if(S.sim){ startSim(); return; }
-  if(!('geolocation' in navigator)){ setBadge('bad','No GPS'); return; }
-  if(watchId!==null) return;
-  watchId = navigator.geolocation.watchPosition(onFix, err => { setBadge('bad', err.code===1 ? 'Location blocked' : 'No GPS fix'); if(err.code===1) toast('Allow location access for this site in your browser settings.'); },
-    {enableHighAccuracy:true, maximumAge:0, timeout:20000});
-  setBadge('', 'Waiting for GPS…');
-}
-function stopGps(){ if(watchId!==null){ navigator.geolocation.clearWatch(watchId); watchId=null; } }
-function setBadge(cls, txt){ const d=document.getElementById('gpsDot'); d.className='dot '+cls; document.getElementById('gpsText').textContent=txt; }
-function updateGpsBadge(){
-  if(!live) return; const a=live.rawAcc;
-  setBadge(a<=3?'good':a<=8?'ok':'bad', (S.sim?'Practice ':'')+'±'+a.toFixed(1)+' m');
-}
-setInterval(()=>{ if(live && Date.now()-live.t>8000) setBadge('bad','GPS stale'); }, 2000);
-/* practice mode */
-function gauss(){ let u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
-function startSim(){
-  stopGps(); if(simTimer) return;
-  if(!simPos) simPos = S.A ? {...S.A} : {...simOrigin};
-  simTimer = setInterval(()=>{ const o = origin(); const q = toENU(simPos,o); const n = fromENU({e:q.e+gauss()*0.6, n:q.n+gauss()*0.6}, o);
-    onFix({coords:{latitude:n.lat, longitude:n.lon, accuracy:1.5+Math.random()*1.5}}); }, 1000);
-}
-function stopSim(){ if(simTimer){ clearInterval(simTimer); simTimer=null; } }
-
-/* ---------------- Capture (averaging) ---------------- */
-function beginCap(which){ if(!S.sim && watchId===null) startGps(); cap={which, samples:[], t0:Date.now()}; document.getElementById('capLive').hidden=false; updateCap(); }
-function updateCap(){
-  if(!cap) return;
-  const n=cap.samples.length; const el=id=>document.getElementById(id);
-  el('capWhich').textContent = 'Averaging ' + (cap.which==='A'?'corner A':'direction B') + '…';
-  el('capN').textContent = n; el('capTime').textContent = Math.round((Date.now()-cap.t0)/1000)+' s';
-  if(n){ const m=wmean(cap.samples); el('capAcc').textContent='±'+m.acc.toFixed(1)+' m';
-    const o={lat:m.lat,lon:m.lon}; let ss=0; cap.samples.forEach(f=>{const q=toENU(f,o); ss+=q.e*q.e+q.n*q.n;}); el('capSpread').textContent=Math.sqrt(ss/n).toFixed(2)+' m'; }
-  el('btnCapSave').disabled = n<3;
-}
-function saveCap(){
-  const m=wmean(cap.samples); const pt={lat:m.lat, lon:m.lon, acc:m.acc, n:cap.samples.length};
-  if(cap.which==='A'){ S.A=pt; S.placed={}; } else { S.B=pt; S.placed={}; }
-  cap=null; document.getElementById('capLive').hidden=true; save(); renderAll();
-  toast(pt===S.A?'Corner A saved':'Direction saved');
-}
-
-/* ---------------- Compass ---------------- */
-let heading=null;
-function enableCompass(){
-  const go=()=>{ window.addEventListener('deviceorientationabsolute', onOri, true); window.addEventListener('deviceorientation', onOri, true); toast('Compass on. Hold the phone flat.'); };
-  if(typeof DeviceOrientationEvent!=='undefined' && typeof DeviceOrientationEvent.requestPermission==='function'){
-    DeviceOrientationEvent.requestPermission().then(r=>{ if(r==='granted') go(); else toast('Compass permission was declined.'); }).catch(()=>toast('Compass not available.'));
-  } else if(typeof DeviceOrientationEvent!=='undefined') go(); else toast('This device has no compass.');
-}
-function onOri(e){
-  let h=null;
-  if(typeof e.webkitCompassHeading==='number') h=e.webkitCompassHeading;
-  else if(e.absolute && e.alpha!=null) h=(360-e.alpha)%360;
-  if(h==null) return;
-  const so=(screen.orientation && screen.orientation.angle)||0; heading=(h+so)%360; renderNav();
-}
-
-/* ---------------- Rendering ---------------- */
-const $=id=>document.getElementById(id);
-const fmt=(v,d=2)=>Number(v).toFixed(d);
-function css(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
-function toast(msg){ const t=$('toast'); t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true, 2600); }
-
-function renderPresets(){
-  const box=$('presets'); box.innerHTML=''; let last='';
-  PRESETS.forEach(p=>{
-    if(p.grp!==last){ const g=document.createElement('div'); g.className='grp'; g.textContent=p.grp; box.appendChild(g); last=p.grp; }
-    const b=document.createElement('button'); b.className='preset'; b.setAttribute('aria-pressed', String(S.presetId===p.id));
-    b.innerHTML=`<span class="n"></span><span class="d"></span><span class="s"></span>`;
-    b.querySelector('.n').textContent=p.name; b.querySelector('.d').textContent=`${p.L} × ${p.W} m`; b.querySelector('.s').textContent=p.note;
-    b.onclick=()=>{ S.presetId=p.id; S.L=p.L; S.W=p.W; if(!p.f.pa){S.groups.boxes=false;} save(); renderAll(); };
-    box.appendChild(b);
-  });
-  $('inL').value=S.L; $('inW').value=S.W;
-  const gb=$('groups'); gb.innerHTML='';
-  GROUPS.forEach(g=>{ const l=document.createElement('label'); l.className='chip';
-    const i=document.createElement('input'); i.type='checkbox'; i.checked=!!S.groups[g.id]; i.disabled=g.id==='corners';
-    i.onchange=()=>{ S.groups[g.id]=i.checked; save(); renderAll(); };
-    l.append(i, document.createTextNode(g.label)); gb.appendChild(l); });
-  const d=Math.hypot(S.L,S.W);
-  $('pitchStats').innerHTML=`<div><b>${fmt(S.L,1)} m</b><span>Touchline</span></div><div><b>${fmt(S.W,1)} m</b><span>Goal line</span></div><div><b>${fmt(d,2)} m</b><span>Diagonal</span></div><div><b>${points().length}</b><span>Points to mark</span></div>`;
-}
-
-function renderLayout(){
-  $('selBase').value=S.base; $('selSide').value=S.side;
-  const {b,h}=dims(); $('baseLen').textContent=fmt(b,1)+' m'; $('sideLen').textContent=fmt(h,1)+' m';
-  $('capStatusA').textContent = S.A ? `Saved · ${S.A.n} fixes · ±${fmt(S.A.acc,1)} m` : 'Not set';
-  $('capStatusB').textContent = S.B ? `Saved · ${S.B.n} fixes` : 'Not set';
-  const F=frame(), note=$('layoutNote');
-  if(!S.A || !S.B){ note.className='note'; note.textContent='Capture A and B to lock the pitch.'; }
-  else if(!F){ note.className='note'; note.textContent='B is too close to A. Walk at least 20 m along the line and capture B again.'; }
-  else{
-    const err = Math.atan2(Math.hypot(S.A.acc,S.B.acc)/2, F.capLen)/D2R;
-    note.className = F.capLen<20 ? 'note' : 'note good';
-    note.textContent = `Pitch locked. A → B bearing ${fmt(F.bearing,1)}° true. You captured B ${fmt(F.capLen,1)} m from A, so the line direction is good to about ±${fmt(err,1)}°. All four corners are calculated at exactly 90° to each other.`
-      + (F.capLen<20?' Capture B further away for a better direction.':'');
-  }
-}
-
-let navOrder=[];
-function renderTargets(){
-  const pts=points(); navOrder=pts.map(p=>p.id);
-  if(!navOrder.includes(S.target)) S.target=navOrder[0];
-  const box=$('targets'); box.innerHTML='';
-  pts.forEach(p=>{ const b=document.createElement('button'); b.textContent=shortId(p); b.title=p.label;
-    b.setAttribute('aria-pressed', String(S.target===p.id)); if(S.placed[p.id]) b.classList.add('done');
-    b.onclick=()=>{ S.target=p.id; save(); renderTargets(); renderNav(); drawAll(); }; box.appendChild(b); });
-}
-
-function cardinal(b){ return ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(b/22.5)%16]; }
-function renderNav(){
-  const F=frame(), card=$('navCard'), p=points().find(q=>q.id===S.target);
-  $('navTitle').textContent = p ? p.label : 'Walk to a point';
-  if(!F || !p){ $('navInstr').textContent='Lock the pitch in step 2 first.'; $('navDist').innerHTML='—<small>m</small>'; card.classList.remove('onmark'); return; }
-  if(!live){ $('navInstr').textContent='Waiting for GPS…'; return; }
-  const t=baseToENU(p.bx,p.by,F), me=toENU(live,S.A), d={e:t.e-me.e, n:t.n-me.n}, dist=Math.hypot(d.e,d.n);
-  const along=d.e*F.u.e+d.n*F.u.n, across=d.e*F.v.e+d.n*F.v.n, brg=(Math.atan2(d.e,d.n)/D2R+360)%360;
-  $('navDist').innerHTML=`${dist<10?fmt(dist,1):fmt(dist,0)}<small>m</small>`;
-  $('navBearing').textContent=`Head ${fmt(brg,0)}° ${cardinal(brg)} · GPS ±${fmt(live.rawAcc,1)} m`;
-  const on = dist<=S.tol;
-  card.classList.toggle('onmark', on);
-  if(on){ $('navInstr').textContent='On the mark. Place the cone, then tap “Cone placed here”.'; if(!renderNav._on && navigator.vibrate) navigator.vibrate(200); }
-  else{
-    const a=Math.abs(along), c=Math.abs(across);
-    $('navInstr').innerHTML = `<span class="num">${fmt(a,1)} m</span> ${along>=0?'towards the B end':'towards the A end'} (parallel to A → B)<br><span class="num">${fmt(c,1)} m</span> ${across>=0?'further into the pitch':'back towards line A → B'}`;
-  }
-  renderNav._on=on;
-  const svg=$('arrowSvg');
-  if(heading!=null){ svg.hidden=false; $('arrowNa').hidden=true; svg.style.transform=`rotate(${brg-heading}deg)`; }
-}
-
-/* ---- map drawing ---- */
-function sizeCanvas(c){ const r=c.getBoundingClientRect(), dpr=window.devicePixelRatio||1; if(c.width!==Math.round(r.width*dpr)||c.height!==Math.round(r.height*dpr)){ c.width=Math.round(r.width*dpr); c.height=Math.round(r.height*dpr);} return {w:r.width,h:r.height,dpr}; }
-function viewFor(c){
-  const {w,h}=sizeCanvas(c), F=frame();
-  const rot = F ? Math.atan2(F.u.n,F.u.e) : 0;           // rotate so A→B points right
-  const R=(q)=>({x: q.e*Math.cos(-rot)-q.n*Math.sin(-rot), y: q.e*Math.sin(-rot)+q.n*Math.cos(-rot)});
-  const pts=[];
-  if(F){ points().forEach(p=>pts.push(R(baseToENU(p.bx,p.by,F)))); const {b,h:hh}=dims(); [[0,0],[b,0],[b,hh],[0,hh]].forEach(([x,y])=>pts.push(R(baseToENU(x,y,F)))); }
-  else{ const o=S.A||live||origin(); const oq=toENU(o); pts.push(R({e:oq.e-25,n:oq.n-25}),R({e:oq.e+25,n:oq.n+25})); if(S.B) pts.push(R(toENU(S.B))); }
-  if(live){ const lq=R(toENU(live)); if(!F || pts.some(p=>Math.hypot(p.x-lq.x,p.y-lq.y)<80)) pts.push(lq); }
-  let x0=Math.min(...pts.map(p=>p.x)),x1=Math.max(...pts.map(p=>p.x)),y0=Math.min(...pts.map(p=>p.y)),y1=Math.max(...pts.map(p=>p.y));
-  const pad=24, s=Math.min((w-2*pad)/Math.max(x1-x0,1),(h-2*pad)/Math.max(y1-y0,1)), mx=(x0+x1)/2, my=(y0+y1)/2;
-  const T=q=>{const r=R(q); return {x:w/2+(r.x-mx)*s, y:h/2-(r.y-my)*s};};
-  const inv=(sx,sy)=>{ const rx=(sx-w/2)/s+mx, ry=-(sy-h/2)/s+my; return {e: rx*Math.cos(rot)-ry*Math.sin(rot), n: rx*Math.sin(rot)+ry*Math.cos(rot)}; };
-  return {T,inv,s,rot,w,h};
-}
-function drawMap(c){
-  if(!c.offsetParent) return;
-  const ctx=c.getContext('2d'), V=viewFor(c), {dpr}=sizeCanvas(c), F=frame();
-  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,V.w,V.h);
-  const turf=css('--turf'), turf2=css('--turf2'), paint=css('--paint'), cone=css('--cone');
-  ctx.fillStyle=turf; ctx.fillRect(0,0,V.w,V.h);
-  const E=(bx,by)=>V.T(baseToENU(bx,by,F));
-  if(F){
-    const {b,h}=dims(), L=S.L, W=S.W, f=feat();
-    const C=(x,y)=>{const q=canonToBase(x,y); return E(q.bx,q.by);};
-    // mowing stripes
-    ctx.save(); const P=[E(0,0),E(b,0),E(b,h),E(0,h)]; ctx.beginPath(); P.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)); ctx.closePath(); ctx.clip();
-    for(let i=0;i<10;i+=2){ const a=C(L*i/10,0),bq=C(L*(i+1)/10,0),cq=C(L*(i+1)/10,W),d=C(L*i/10,W); ctx.fillStyle=turf2; ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(bq.x,bq.y); ctx.lineTo(cq.x,cq.y); ctx.lineTo(d.x,d.y); ctx.fill(); }
-    ctx.restore();
-    ctx.strokeStyle=paint; ctx.lineWidth=2; ctx.globalAlpha=.9;
-    const poly=(arr,close=true)=>{ctx.beginPath(); arr.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)); if(close)ctx.closePath(); ctx.stroke();};
-    poly(P); poly([C(L/2,0),C(L/2,W)],false);
-    [[0,1],[L,-1]].forEach(([x0,dr])=>{ if(f.pa){const[pw,pd]=f.pa; poly([C(x0,W/2-pw/2),C(x0+dr*pd,W/2-pw/2),C(x0+dr*pd,W/2+pw/2),C(x0,W/2+pw/2)],false);}
-      if(f.ga){const[gw,gd]=f.ga; poly([C(x0,W/2-gw/2),C(x0+dr*gd,W/2-gw/2),C(x0+dr*gd,W/2+gw/2),C(x0,W/2+gw/2)],false);} });
-    if(f.circle){ const cc=C(L/2,W/2); ctx.beginPath(); ctx.arc(cc.x,cc.y,f.circle*V.s,0,7); ctx.stroke(); }
-    ctx.globalAlpha=1;
-    // right-angle marks at corners
-    const q=Math.min(6, Math.min(b,h)/6);
-    [[0,0,1,1],[b,0,-1,1],[b,h,-1,-1],[0,h,1,-1]].forEach(([x,y,sx,sy])=>{ ctx.strokeStyle=cone; ctx.lineWidth=2; poly([E(x+sx*q,y),E(x+sx*q,y+sy*q),E(x,y+sy*q)],false); });
-    // points
-    points().forEach(p=>{ const s=E(p.bx,p.by), sel=p.id===S.target, done=!!S.placed[p.id];
-      ctx.beginPath(); ctx.arc(s.x,s.y, sel?8:p.grp==='corners'?6:4, 0, 7); ctx.fillStyle= done?css('--good'):cone; ctx.fill();
-      if(sel){ ctx.lineWidth=3; ctx.strokeStyle=paint; ctx.stroke(); }
-      if(p.grp==='corners'){ ctx.fillStyle=paint; ctx.font='700 14px '+css('--f-display'); const cx=(E(b/2,h/2)); const dx=s.x-cx.x, dy=s.y-cx.y, l=Math.hypot(dx,dy)||1; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(p.id, s.x+dx/l*16, s.y+dy/l*16); }
-    });
-    // placed cones (actual)
-    Object.entries(S.placed).forEach(([id,pp])=>{ const s=V.T(toENU(pp,S.A)); ctx.strokeStyle=paint; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(s.x-4,s.y-4); ctx.lineTo(s.x+4,s.y+4); ctx.moveTo(s.x+4,s.y-4); ctx.lineTo(s.x-4,s.y+4); ctx.stroke(); });
-  } else {
-    ctx.fillStyle=paint; ctx.globalAlpha=.8; ctx.font='500 13px '+css('--f-body'); ctx.textAlign='center';
-    ctx.fillText(S.A?'Now capture direction point B':'Capture corner A to begin', V.w/2, 22); ctx.globalAlpha=1;
-    [['A',S.A],['B',S.B]].forEach(([l,p])=>{ if(!p) return; const s=V.T(toENU(p)); ctx.beginPath(); ctx.arc(s.x,s.y,7,0,7); ctx.fillStyle=cone; ctx.fill(); ctx.fillStyle=paint; ctx.font='700 14px '+css('--f-display'); ctx.fillText(l,s.x,s.y-14); });
-  }
-  if(live){ const s=V.T(toENU(live)); ctx.beginPath(); ctx.arc(s.x,s.y,Math.max(live.rawAcc*V.s,6),0,7); ctx.fillStyle='rgba(255,255,255,.18)'; ctx.fill();
-    ctx.beginPath(); ctx.arc(s.x,s.y,6,0,7); ctx.fillStyle='#2b7cff'; ctx.fill(); ctx.lineWidth=3; ctx.strokeStyle='#fff'; ctx.stroke(); }
-  // north arrow
-  const nx=V.w-24, ny=28;
-  ctx.save(); ctx.translate(nx,ny); ctx.rotate(V.rot); ctx.fillStyle=paint; ctx.beginPath(); ctx.moveTo(0,-12); ctx.lineTo(6,6); ctx.lineTo(0,2); ctx.lineTo(-6,6); ctx.closePath(); ctx.fill(); ctx.font='700 11px '+css('--f-body'); ctx.textAlign='center'; ctx.fillText('N',0,18); ctx.restore();
-  c._view=V;
-}
-function drawAll(){ drawMap($('map')); drawMap($('map1')); }
-
-/* ---------------- Square-up calculators ---------------- */
-const TRIS=[1,2,3,4,5].map(k=>({k,a:3*k,b:4*k,c:5*k}));
-function renderCheck(){
-  const {b,h}=dims(), diag=Math.hypot(b,h);
-  $('diagTarget').textContent=fmt(diag,2)+' m';
-  const d1=parseFloat($('inD1').value), d2=parseFloat($('inD2').value), out=$('diagOut');
-  if(d1>0&&d2>0){
-    const s=(d1*d1-d2*d2)/(4*b), cosA=Math.max(-1,Math.min(1,(d1*d1-d2*d2)/(4*b*h))), angA=Math.acos(cosA)/D2R, dev=Math.abs(90-angA);
-    const cls=dev<0.1?'ok-t':dev<0.5?'warn-t':'bad-t';
-    out.innerHTML=`<span class="small muted">Corner angles</span><span class="v ${cls}">${fmt(angA,2)}° / ${fmt(180-angA,2)}°</span>`;
-    const p=document.createElement('p'); p.className='small';
-    if(Math.abs(s)<0.02) p.textContent='Square. The corners are within 0.1°.';
-    else p.textContent=`Corners A and C are ${s>0?'under':'over'} 90° at ${fmt(angA,2)}°. Keep A and B where they are and slide C and D ${fmt(Math.abs(s)*100,0)} cm ${s>0?'towards the A end':'towards the B end'} (parallel to A → B). Re-measure: both diagonals should then read ${fmt(diag,2)} m.`;
-    out.appendChild(p);
-    const lenNote=document.createElement('p'); lenNote.className='small muted'; lenNote.textContent='First make sure all four sides are the right length. Equal diagonals only prove 90° when opposite sides are equal.'; out.appendChild(lenNote);
-  } else out.innerHTML='<span class="muted small">Enter both diagonals.</span>';
-
-  const sel=$('selTri'); if(!sel.options.length){ TRIS.forEach((t,i)=>{const o=document.createElement('option'); o.value=i; o.textContent=`${t.a} – ${t.b} – ${t.c} m`+(t.k===3?' (recommended)':''); sel.appendChild(o);}); sel.value=2; }
-  const t=TRIS[+sel.value];
-  $('triSvg').innerHTML=triSvg(t);
-  $('triSteps').innerHTML=`<li>Hook the tape on the corner cone.</li><li>Measure <b>${t.a} m</b> along the goal line and put peg 1 down.</li><li>Measure roughly <b>${t.b} m</b> along the touchline for peg 2.</li><li>Measure peg 1 to peg 2. Move peg 2 sideways until it reads exactly <b>${t.c} m</b> while keeping it ${t.b} m from the corner.</li><li>Run your string line from the corner through peg 2. That line is at 90°.</li>`;
-  const m=parseFloat($('inTri').value), o2=$('triOut');
-  if(m>0){
-    const cosT=(t.a*t.a+t.b*t.b-m*m)/(2*t.a*t.b);
-    if(Math.abs(cosT)>1){ o2.innerHTML='<span class="bad-t small">That diagonal is not possible for this triangle. Re-measure the two legs.</span>'; }
-    else{
-      const ang=Math.acos(cosT)/D2R, eps=ang-90, shift=t.b*Math.sin(eps*D2R), far=Math.max(S.L,S.W)*Math.sin(Math.abs(eps)*D2R);
-      const cls=Math.abs(eps)<0.1?'ok-t':Math.abs(eps)<0.5?'warn-t':'bad-t';
-      o2.innerHTML=`<span class="small muted">Corner angle</span><span class="v ${cls}">${fmt(ang,2)}°</span>`;
-      const p=document.createElement('p'); p.className='small';
-      p.textContent = Math.abs(m-t.c)<0.005 ? 'Square. This corner is 90°.' :
-        `Move peg 2 ${fmt(Math.abs(shift)*100,0)} cm sideways ${eps>0?'towards':'away from'} the side peg 1 is on (keep it ${t.b} m from the corner). Left as it is, the touchline would be ${fmt(far,2)} m out at the far end of a ${fmt(Math.max(S.L,S.W),0)} m line.`;
-      o2.appendChild(p);
-    }
-  } else o2.innerHTML='<span class="muted small">Enter the measured diagonal.</span>';
-
-  // GPS angles from placed cones
-  const g=$('gpsAngles'); const pl=S.placed; const rows=[];
-  const ang=(p,q,r)=>{ const a=toENU(q,p), c=toENU(r,p); return Math.acos((a.e*c.e+a.n*c.n)/(Math.hypot(a.e,a.n)*Math.hypot(c.e,c.n)))/D2R; };
-  const Ap=pl.A||S.A;
-  [['A',Ap,pl.B,pl.D],['B',pl.B,Ap,pl.C],['C',pl.C,pl.B,pl.D],['D',pl.D,Ap,pl.C]].forEach(([n,p,q,r])=>{
-    rows.push(`<tr><th>Corner ${n}</th><td class="n">${p&&q&&r?fmt(ang(p,q,r),1)+'°':'—'}</td></tr>`); });
-  g.innerHTML=rows.join('');
-
-  // coordinates
-  const F=frame(), ct=$('coordTable');
-  if(!F){ ct.innerHTML='<tr><td class="muted">Lock the pitch in step 2 to see coordinates.</td></tr>'; return; }
-  ct.innerHTML='<tr><th>Point</th><th>Latitude</th><th>Longitude</th></tr>'+points().map(p=>{const ll=fromENU(baseToENU(p.bx,p.by,F),S.A); return `<tr><td>${shortId(p)}</td><td class="n">${fmt(ll.lat,7)}</td><td class="n">${fmt(ll.lon,7)}</td></tr>`;}).join('');
-}
-function triSvg(t){
-  return `<svg viewBox="0 0 360 230" role="img" aria-label="3-4-5 triangle at a corner">
-  <rect width="360" height="230" rx="8" fill="var(--turf)"/>
-  <path d="M40 200 H340 M40 200 V20" stroke="var(--paint)" stroke-width="4" fill="none"/>
-  <path d="M40 200 L250 200 M40 200 L40 32" stroke="var(--cone)" stroke-width="3" stroke-dasharray="7 5" fill="none"/>
-  <path d="M250 200 L40 32" stroke="#ffd34d" stroke-width="3" fill="none"/>
-  <path d="M40 182 h18 v18" stroke="var(--paint)" stroke-width="2" fill="none"/>
-  <circle cx="40" cy="200" r="7" fill="var(--cone)"/><circle cx="250" cy="200" r="6" fill="#fff"/><circle cx="40" cy="32" r="6" fill="#fff"/>
-  <text x="145" y="222" fill="var(--paint)" font-family="var(--f-num)" font-size="14" text-anchor="middle">${t.a} m · goal line</text>
-  <text x="26" y="116" fill="var(--paint)" font-family="var(--f-num)" font-size="14" text-anchor="middle" transform="rotate(-90 26 116)">${t.b} m · touchline</text>
-  <text x="168" y="104" fill="#ffd34d" font-family="var(--f-num)" font-size="15" font-weight="700" text-anchor="middle">${t.c} m</text>
-  <text x="250" y="188" fill="var(--paint)" font-family="var(--f-body)" font-size="12" text-anchor="middle">peg 1</text>
-  <text x="74" y="36" fill="var(--paint)" font-family="var(--f-body)" font-size="12">peg 2</text>
-  </svg>`;
-}
-
-/* ---------------- Visual sighting (camera + gyro optical square) ---------------- */
-// Direction the rear camera points, from W3C DeviceOrientation Euler angles (Z-X'-Y'').
-// It is the device's -Z axis in the earth frame. Independent of portrait/landscape.
-function camDir(a,b,g){
-  a*=D2R; b*=D2R; g*=D2R;
-  const cA=Math.cos(a), sA=Math.sin(a), cB=Math.cos(b), sB=Math.sin(b), cG=Math.cos(g), sG=Math.sin(g);
-  return {x:-(cG*sA*sB + cA*sG), y:-(sA*sG - cA*cG*sB), z:-(cB*cG)};
-}
+const DEF = {step:0, name:'Senior · standard', L:100, W:64, side:null, mDA:'', mAC:'', mBD:''};
+let S = (()=>{ try{ return Object.assign({},DEF,JSON.parse(localStorage.getItem('pitchMarker.v2'))||{}); }catch(e){ return {...DEF}; } })();
+const save = () => { try{ localStorage.setItem('pitchMarker.v2', JSON.stringify(S)); }catch(e){} };
+const $ = id => document.getElementById(id);
+const fmt = (v,d=2) => Number(v).toFixed(d);
+const D2R = Math.PI/180;
 const norm180 = d => ((d%360)+540)%360-180;
-let oriBuf=[], sightRef=null, sightLock2=null, camStream=null, oriOn=false, lastOn=false, oriSeen=false;
-function onSightOri(e){
-  if(e.alpha==null || e.beta==null || e.gamma==null) return;
-  oriSeen=true;
-  const d=camDir(e.alpha,e.beta,e.gamma), h=Math.hypot(d.x,d.y);
-  oriBuf.push({x:d.x/(h||1), y:d.y/(h||1), tilt:Math.atan2(d.z,h)/D2R, t:performance.now()});
-  if(oriBuf.length>40) oriBuf.shift();
-  drawSight();
+function toast(m){ const t=$('toast'); t.textContent=m; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>t.hidden=true,2800); }
+const diag = () => Math.hypot(S.L,S.W);
+// Walking A→B→C→D the pitch is always on the same side, so every turn is the same way.
+const turnDir = () => S.side==='right' ? 'left' : 'right';
+
+/* ---------- Steps ---------- */
+const STEPS = [
+  {key:'size', tab:'Size'},
+  {key:'A', tab:'A'},
+  {key:'B', tab:'B', sight:()=>({from:'A', aimAt:null, place:'B', turn:0, dist:S.W})},
+  {key:'C', tab:'C', sight:()=>({from:'B', aimAt:'A', place:'C', turn:90, dist:S.L})},
+  {key:'D', tab:'D', sight:()=>({from:'C', aimAt:'B', place:'D', turn:90, dist:S.W})},
+  {key:'check', tab:'Verify', sight:()=>({from:'D', aimAt:'C', place:'A', turn:90, dist:S.L, measure:true})},
+];
+let lock=null, confirmReset=false;   // lock = heading (deg) locked on the reference
+function go(i){ S.step=Math.max(0,Math.min(STEPS.length-1,i)); lock=null; confirmReset=false; save(); render(); window.scrollTo(0,0); }
+
+function render(){
+  const st=STEPS[S.step], sg=st.sight && st.sight();
+  $('btnSize').textContent=`${S.L} × ${S.W} m`;
+  $('progress').innerHTML=STEPS.map((s,i)=>`<div class="${i<S.step?'done':i===S.step?'cur':''}">${s.tab}</div>`).join('');
+  $('stepNo').textContent = S.step===0 ? 'Set up' : `Step ${S.step} of ${STEPS.length-1}`;
+  $('btnBack').disabled = S.step===0;
+  $('camCard').hidden = $('tips').hidden = !sg;
+  $('camStart').hidden = camOn;
+  $('howto').hidden = S.step===0;
+  $('diagram').innerHTML = S.step ? diagram(st.key) : '';
+  const say=$('say'), extra=$('extra'); extra.innerHTML=''; say.innerHTML='';
+  if(st.key==='size'){
+    $('stepTitle').textContent='Pitch size';
+    let opts=''; PRESETS.forEach(([g,list])=>{ opts+=`<optgroup label="${g}">`+list.map(([n,l,w])=>`<option value="${n}|${l}|${w}" ${S.name===n?'selected':''}>${n} — ${l} × ${w} m</option>`).join('')+'</optgroup>'; });
+    opts+=`<option value="custom" ${S.name==='Custom'?'selected':''}>Custom size</option>`;
+    extra.innerHTML=`<label class="f">Pitch<select id="selPreset">${opts}</select></label>
+      <div class="grid2"><label class="f">Length · touchline (m)<input type="number" id="inL" step="0.1" inputmode="decimal" value="${S.L}"></label>
+      <label class="f">Width · goal line (m)<input type="number" id="inW" step="0.1" inputmode="decimal" value="${S.W}"></label></div>
+      <p class="small muted">Junior sizes are typical Football Victoria sizes and vary by association. Change the numbers if your competition uses something different.</p>
+      <p class="small muted">You'll need a helper, 4 cones and a long tape measure.</p>`;
+    $('selPreset').onchange=e=>{ const v=e.target.value; if(v==='custom'){ S.name='Custom'; } else { const [n,l,w]=v.split('|'); S.name=n; S.L=+l; S.W=+w; } save(); render(); };
+    $('inL').onchange=e=>{ const v=+e.target.value; if(v>=10&&v<=130){ S.L=v; S.name='Custom'; save(); render(); } };
+    $('inW').onchange=e=>{ const v=+e.target.value; if(v>=10&&v<=100){ S.W=v; S.name='Custom'; save(); render(); } };
+  }
+  else if(st.key==='A'){
+    $('stepTitle').textContent='Put cone A down';
+    say.innerHTML=`Put a cone where you want <b>corner A</b>.<br><br>Stand on it and look along where the <b>goal line</b> will go. Which side will the pitch be on?`;
+    extra.innerHTML=`<div class="sidepick"><button data-side="left" aria-pressed="${S.side==='left'}"><span>⬅</span>Pitch on my left</button><button data-side="right" aria-pressed="${S.side==='right'}"><span>➡</span>Pitch on my right</button></div>`;
+    extra.querySelectorAll('[data-side]').forEach(b=>b.onclick=()=>{ S.side=b.dataset.side; save(); render(); });
+  }
+  else if(st.key==='check'){
+    $('stepTitle').textContent='Verify';
+    $('camTitle').textContent=`Check · at D, aim at C, turn ${turnDir()} to A`;
+    say.innerHTML=`Tape these and type in what you get. If both diagonals are the same, all four corners are 90°.`;
+    extra.innerHTML=`${chk('mDA','D → A',S.L)}${chk('mAC','Diagonal A → C',diag())}${chk('mBD','Diagonal B → D',diag())}
+      <div class="result" id="verdict"></div>
+      <p class="small muted">Optional camera check: stand over D, aim at C and tap Lock, then turn ${turnDir()} to cone A. It should read 90.0°.</p>`;
+    ['mDA','mAC','mBD'].forEach(id=>{ const el=$(id); el.value=S[id]||''; el.oninput=()=>{ S[id]=el.value; save(); verdict(); }; });
+    verdict();
+  }
+  else if(sg){
+    $('stepTitle').textContent=`Place cone ${sg.place}`;
+    $('camTitle').textContent = sg.turn===0 ? 'Cone B · along the goal line' : `Cone ${sg.place} · at ${sg.from}, aim at ${sg.aimAt}, turn ${turnDir()}`;
+    say.innerHTML = sg.turn===0
+      ? `Stand over <b>cone A</b>. Point the crosshair along where the goal line goes and tap <b>Lock</b>.<br><br>Your helper walks out <b class="big">${fmt(sg.dist,1)} m</b> with the tape, steps into the crosshair, and puts down <b>cone B</b>.`
+      : `Walk to <b>cone ${sg.from}</b> and stand over it. Aim at <b>cone ${sg.aimAt}</b> and tap <b>Lock</b>.<br><br>Turn <b>${turnDir()}</b> until it reads <b>90.0°</b> and goes green. Your helper tapes <b class="big">${fmt(sg.dist,1)} m</b> from ${sg.from}, steps into the crosshair, and puts down <b>cone ${sg.place}</b>.`;
+  }
+  updateMain(); drawSight();
 }
-function avgYaw(ms){ const now=performance.now(); const arr=oriBuf.filter(o=>now-o.t<ms); if(!arr.length) return null;
-  let x=0,y=0,tl=0; arr.forEach(o=>{x+=o.x;y+=o.y;tl+=o.tilt;}); return {yaw:(Math.atan2(x,y)/D2R+360)%360, tilt:tl/arr.length, n:arr.length}; }
-function sightTurn(){ // +90 = turn right, -90 = turn left
-  const pitchLeft = S.side==='left';
-  if(S.sightCorner==='A') return pitchLeft ? -90 : 90;   // at A facing B
-  return pitchLeft ? 90 : -90;                            // at B facing A
+function chk(id,label,target){ return `<div class="check"><label class="f">${label} (m)<input type="number" id="${id}" step="0.01" inputmode="decimal" placeholder="${fmt(target,2)}"></label><span class="target">should be ${fmt(target,2)}</span></div>`; }
+function verdict(){
+  const v=$('verdict'), da=parseFloat(S.mDA), ac=parseFloat(S.mAC), bd=parseFloat(S.mBD);
+  if(!(ac>0&&bd>0)){ v.innerHTML='<span class="muted small">Enter the two diagonals.</span>'; return; }
+  const b=S.W, h=S.L, s=(ac*ac-bd*bd)/(4*b), angA=Math.acos(Math.max(-1,Math.min(1,(ac*ac-bd*bd)/(4*b*h))))/D2R, dev=Math.abs(90-angA);
+  const cls=dev<0.1?'ok-t':dev<0.3?'warn-t':'bad-t';
+  let html=`<span class="small muted">Corner angles</span><span class="v ${cls}">${fmt(angA,1)}° and ${fmt(180-angA,1)}°</span>`;
+  if(Math.abs(s)<0.03) html+=`<p class="say ok-t"><b>Square.</b> All four corners are 90°. Done!</p>`;
+  else html+=`<p class="say">Keep A and B where they are. Move cones <b>C and D</b> each <b class="big">${fmt(Math.abs(s)*100,0)} cm</b> sideways, parallel to the goal line, in the direction from <b>${s>0?'B towards A':'A towards B'}</b>. Then measure the diagonals again.</p>`;
+  if(da>0 && Math.abs(da-h)>0.1) html+=`<p class="small warn-t">D → A is ${fmt(Math.abs(da-h),2)} m ${da>h?'long':'short'}. Re-tape B → C and C → D, then check the diagonals again.</p>`;
+  v.innerHTML=html;
 }
+function diagram(key){
+  // A bottom-left, B bottom-right. Pitch above A–B if it is on the left, below if on the right.
+  const up=S.side!=='right', yb=up?112:24, yt=up?24:112;
+  const P={A:[20,yb],B:[100,yb],C:[100,yt],D:[20,yt]}, order='ABCD', idx=key==='check'?4:order.indexOf(key);
+  const done=k=>order.indexOf(k)<idx, cur=k=>k===key;
+  let s=`<svg viewBox="0 0 120 136" role="img" aria-label="Pitch corners"><rect width="120" height="136" rx="8" fill="var(--turf)"/>`;
+  [['A','B'],['B','C'],['C','D'],['D','A']].forEach(([a,b])=>{
+    const isCur=cur(b)&&done(a), isDone=done(a)&&done(b)&&(b!=='A'||key==='check');
+    s+=`<line x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}" stroke="${isCur?'var(--sight)':'var(--paint)'}" stroke-width="${isCur?3:2}" ${isCur||isDone?'':'stroke-dasharray="4 4" stroke-opacity=".4"'}/>`; });
+  order.split('').forEach(k=>{ const [x,y]=P[k]; const c=cur(k)?'var(--sight)':done(k)?'var(--cone)':'var(--paint)';
+    s+=`<circle cx="${x}" cy="${y}" r="${cur(k)?7:5}" fill="${c}" ${!done(k)&&!cur(k)?'fill-opacity=".45"':''}/>`;
+    s+=`<text x="${x+(x<60?-10:10)}" y="${y+(y<68?-7:16)}" text-anchor="middle" font-family="var(--f-display)" font-weight="700" font-size="14" fill="var(--paint)">${k}</text>`; });
+  return s+'</svg>';
+}
+
+/* ---------- Camera + gyro ---------- */
+// Direction of the rear camera (device -Z axis) in the earth frame, from W3C DeviceOrientation Euler angles.
+function camDir(a,b,g){ a*=D2R; b*=D2R; g*=D2R; const cA=Math.cos(a),sA=Math.sin(a),cB=Math.cos(b),sB=Math.sin(b),cG=Math.cos(g),sG=Math.sin(g);
+  return {x:-(cG*sA*sB+cA*sG), y:-(sA*sG-cA*cG*sB), z:-(cB*cG)}; }
+let buf=[], camOn=false, wasOn=false;
+function onOri(e){ if(e.alpha==null||e.beta==null||e.gamma==null) return; const d=camDir(e.alpha,e.beta,e.gamma), h=Math.hypot(d.x,d.y)||1;
+  buf.push({x:d.x/h,y:d.y/h,tilt:Math.atan2(d.z,h)/D2R,t:performance.now()}); if(buf.length>40) buf.shift(); drawSight(); }
+function recent(ms){ const now=performance.now(); return buf.filter(o=>now-o.t<ms); }
+function yawOf(arr){ let x=0,y=0,t=0; arr.forEach(o=>{x+=o.x;y+=o.y;t+=o.tilt;}); return {yaw:(Math.atan2(x,y)/D2R+360)%360, tilt:t/arr.length}; }
 async function startCam(){
-  // Motion sensor first: iOS needs this inside the tap
-  try{
-    if(typeof DeviceOrientationEvent!=='undefined' && typeof DeviceOrientationEvent.requestPermission==='function'){
-      const r=await Promise.race([DeviceOrientationEvent.requestPermission(), new Promise(res=>setTimeout(()=>res('timeout'),8000))]); if(r==='denied'){ toast('Motion sensor permission is needed to measure the angle.'); return; }
-    }
-  }catch(e){ toast('Motion sensor not available.'); }
-  if(!oriOn){ window.addEventListener('deviceorientation', onSightOri, true); oriOn=true; }
-  $('btnCamStart').textContent='Restart'; $('btnLock').disabled=false; renderSight(); drawSight();
-  try{
-    camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:960}}, audio:false});
-    const v=$('camVideo'); v.srcObject=camStream; v.play().catch(()=>{});
-  }catch(e){ toast('Camera unavailable. You can still sight along the top edge of the phone.'); }
-  setTimeout(()=>{ if(!oriSeen) toast('No motion sensor readings. This needs a phone or tablet with a gyroscope.'); }, 2500);
-  renderSight(); drawSight();
+  try{ if(typeof DeviceOrientationEvent!=='undefined' && typeof DeviceOrientationEvent.requestPermission==='function'){
+    const r=await Promise.race([DeviceOrientationEvent.requestPermission(), new Promise(res=>setTimeout(()=>res('timeout'),8000))]);
+    if(r==='denied'){ toast('Motion sensor access is needed. Allow it in your browser settings.'); return; } } }catch(e){}
+  if(!camOn){ window.addEventListener('deviceorientation', onOri, true); camOn=true; }
+  $('camStart').hidden=true; updateMain(); drawSight();
+  try{ const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}); const v=$('camVideo'); v.srcObject=stream; v.play().catch(()=>{}); }
+  catch(e){ toast('Camera not available. You can still sight along the top edge of the phone.'); }
+  setTimeout(()=>{ if(!buf.length) toast('No motion sensor readings. This needs a phone with a gyroscope.'); },2500);
+  try{ navigator.wakeLock && navigator.wakeLock.request('screen').catch(()=>{}); }catch(e){}
 }
-function stopCam(){ if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; $('camVideo').srcObject=null; $('btnCamStart').textContent='Start'; } }
 function doLock(){
-  const a=avgYaw(300); if(!a){ toast('No sensor reading yet. Hold still for a moment, then lock.'); return; }
-  const now=performance.now(), spread=Math.max(...oriBuf.filter(o=>now-o.t<300).map(o=>Math.abs(norm180((Math.atan2(o.x,o.y)/D2R)-a.yaw))));
-  if(spread>0.6){ toast('Hold steady on the cone, then lock.'); return; }
+  const arr=recent(300); if(!arr.length){ toast('Waiting for the motion sensor…'); return; }
+  const a=yawOf(arr), spread=Math.max(...arr.map(o=>Math.abs(norm180(Math.atan2(o.x,o.y)/D2R-a.yaw))));
   if(Math.abs(a.tilt)>35){ toast('Hold the phone upright, camera facing the cone.'); return; }
-  if(S.sightMode==='measure' && sightRef && !sightLock2){ sightLock2={yaw:a.yaw}; }
-  else { sightRef={yaw:a.yaw}; sightLock2=null; }
-  if(navigator.vibrate) navigator.vibrate(60);
-  renderSight(); drawSight();
+  if(spread>0.6){ toast('Hold steady, then tap Lock.'); return; }
+  lock=a.yaw; if(navigator.vibrate) navigator.vibrate(60); updateMain(); drawSight();
 }
-function renderSight(){
-  $('modeSet').setAttribute('aria-pressed', String(S.sightMode==='set'));
-  $('modeMeasure').setAttribute('aria-pressed', String(S.sightMode==='measure'));
-  $('setPanel').hidden = S.sightMode!=='set'; $('measurePanel').hidden = S.sightMode!=='measure';
-  document.querySelectorAll('[data-sc]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.sc===S.sightCorner)));
-  $('selAngTol').value=String(S.angTol); $('selFov').value=String(S.fov);
-  const {b,h}=dims(), line1 = S.base==='goal'?'goal line':'touchline', line2 = S.base==='goal'?'touchline':'goal line';
-  const turn=sightTurn(), dir=turn>0?'right':'left';
-  const from=S.sightCorner, to=from==='A'?'B':'A', place=from==='A'?'D':'C';
-  $('sightSteps').innerHTML = (from==='A'
-      ? `<li>Put cone <b>A</b> down. Tape <b>${fmt(b,2)} m</b> along the ${line1} and put cone <b>B</b> down.</li>`
-      : `<li>Cones A and B are in. Move over to cone <b>B</b>.</li>`)
-    + `<li>Stand directly over cone <b>${from}</b>, phone upright. Put the crosshair on the base of cone <b>${to}</b> and tap <b>Lock</b>.</li>`
-    + `<li>Turn <b>${dir}</b> until the screen reads <b>${dir==='right'?'R':'L'} 90.0°</b> and turns green.</li>`
-    + `<li>Guide your helper into the crosshair. They tape <b>${fmt(h,2)} m</b> from ${from} along the ${line2} and put cone <b>${place}</b> down.</li>`
-    + (from==='A' ? `<li>Then tap “At corner B” and repeat.</li>` : `<li>Check C to D measures <b>${fmt(b,2)} m</b>, then tape both diagonals in the Square tab (<b>${fmt(Math.hypot(b,h),2)} m</b> each).</li>`);
-  $('cornerSvg').innerHTML = cornerSvg();
-  $('btnLock').textContent = S.sightMode==='measure' ? (sightRef && !sightLock2 ? 'Lock on cone 2' : 'Lock on cone 1') : `Lock on cone ${to}`;
-  if(!$('inMeasDist').value) $('inMeasDist').value = fmt(h,1);
-  const mo=$('measOut');
-  if(S.sightMode==='measure' && sightRef && sightLock2){
-    const ang=Math.abs(norm180(sightLock2.yaw-sightRef.yaw)), err=ang-90, dist=parseFloat($('inMeasDist').value)||h, off=dist*Math.tan(Math.abs(err)*D2R);
-    const cls=Math.abs(err)<=0.2?'ok-t':Math.abs(err)<=0.5?'warn-t':'bad-t';
-    mo.hidden=false;
-    mo.innerHTML=`<span class="small muted">Corner angle</span><span class="v ${cls}">${fmt(ang,1)}°</span>`;
-    const p=document.createElement('p'); p.className='small';
-    p.textContent = Math.abs(err)<0.1 ? 'Square to within 0.1°.' :
-      `${fmt(Math.abs(err),1)}° ${err>0?'over':'under'} 90°. Move cone 2 about ${fmt(off*100,0)} cm sideways ${err>0?'towards':'away from'} the line to cone 1, keeping it ${fmt(dist,1)} m from the corner. Confirm with the tape check.`;
-    mo.appendChild(p);
-  } else mo.hidden=true;
+function sightState(){
+  const st=STEPS[S.step], sg=st.sight && st.sight(); if(!sg) return null;
+  const arr=recent(250), a=arr.length?yawOf(arr):null;
+  if(!a || lock===null) return {sg, a, delta:null};
+  const d=norm180(a.yaw-lock), want = sg.turn===0 ? 0 : (turnDir()==='right'? 90 : -90);
+  return {sg, a, delta:d, rem:want-d, on:Math.abs(want-d)<=0.2};
 }
-function cornerSvg(){
-  // A bottom-left, B bottom-right; pitch above if it is on the left of A→B, below if on the right
-  const up=S.side==='left', y0=up?118:22, y1=up?22:118, at=S.sightCorner;
-  const P={A:[22,y0],B:[128,y0],C:[128,y1],D:[22,y1]};
-  const from=P[at], to=P[at==='A'?'B':'A'], tgt=P[at==='A'?'D':'C'];
-  const lbl=(k)=>{const [x,y]=P[k]; return `<text x="${x+(x<75?-12:12)}" y="${y+(y<70?-6:16)}" text-anchor="middle" font-family="var(--f-display)" font-weight="700" font-size="15" fill="var(--paint)">${k}</text>`;};
-  const sq=10, sx=to[0]>from[0]?1:-1, sy=tgt[1]>from[1]?1:-1;
-  return `<svg viewBox="0 0 150 140" role="img" aria-label="Corner diagram">
-    <rect width="150" height="140" rx="8" fill="var(--turf)"/>
-    <rect x="22" y="22" width="106" height="96" fill="none" stroke="var(--paint)" stroke-opacity=".35" stroke-width="2" stroke-dasharray="4 4"/>
-    <line x1="${from[0]}" y1="${from[1]}" x2="${to[0]}" y2="${to[1]}" stroke="var(--paint)" stroke-width="3"/>
-    <line x1="${from[0]}" y1="${from[1]}" x2="${tgt[0]}" y2="${tgt[1]}" stroke="#ffd34d" stroke-width="3"/>
-    <path d="M${from[0]+sx*sq} ${from[1]} V${from[1]+sy*sq} H${from[0]}" fill="none" stroke="#ffd34d" stroke-width="2"/>
-    ${['A','B','C','D'].map(k=>`<circle cx="${P[k][0]}" cy="${P[k][1]}" r="${k===at?7:5}" fill="${k===at||k===(at==='A'?'B':'A')?'var(--cone)':(k===(at==='A'?'D':'C')?'#ffd34d':'var(--paint)')}" fill-opacity="${k===at||k===(at==='A'?'B':'A')||k===(at==='A'?'D':'C')?1:.4}"/>`).join('')}
-    ${['A','B','C','D'].map(lbl).join('')}
-  </svg>`;
+function updateMain(){
+  const st=STEPS[S.step], main=$('btnMain'); main.disabled=false; main.className='main next';
+  if(st.key==='size'){ main.textContent='Start'; return; }
+  if(st.key==='A'){ main.textContent='Cone A is down'; main.disabled=!S.side; return; }
+  const sg=st.sight();
+  if(st.key==='check'){
+    if(camOn && lock===null){ main.textContent='Lock on cone C'; main.className='main'; }
+    else main.textContent = confirmReset ? 'Tap again to start a new pitch' : 'Mark another pitch';
+    return;
+  }
+  if(!camOn){ main.textContent='Turn on camera'; main.className='main'; }
+  else if(lock===null){ main.textContent = sg.turn===0 ? 'Lock on the goal line' : `Lock on cone ${sg.aimAt}`; main.className='main'; }
+  else main.textContent=`Cone ${sg.place} is down`;
 }
 function drawSight(){
-  const c=$('camOverlay'); if(!c || !c.offsetParent) return;
-  const {w,h,dpr}=sizeCanvas(c), ctx=c.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
-  const cx=w/2, cy=h/2, ppd=w/S.fov, a=avgYaw(250);
-  const read=$('camRead'), ang=$('camAngle'), hint=$('camHint');
-  $('camTilt').hidden = !(a && Math.abs(a.tilt)>30);
+  const c=$('camOverlay'); if(!c.offsetParent) return;
+  const r=c.getBoundingClientRect(), dpr=devicePixelRatio||1; if(c.width!==Math.round(r.width*dpr)||c.height!==Math.round(r.height*dpr)){ c.width=Math.round(r.width*dpr); c.height=Math.round(r.height*dpr); }
+  const w=r.width,h=r.height,ctx=c.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+  const ss=sightState(); if(!ss) return;
+  const {sg,a}=ss, cx=w/2, cy=h/2, ppd=w/50; // about 50° across the view on most phones in portrait
+  const ang=$('camAngle'), hint=$('camHint'), read=$('camRead');
+  $('camTilt').hidden=!(a && Math.abs(a.tilt)>30);
   let on=false, lineX=null, refX=null;
-  if(!a){ ang.textContent='—'; hint.textContent = oriOn ? 'Waiting for the motion sensor…' : 'Tap Start to open the camera and motion sensor'; }
-  else if(!sightRef){ ang.textContent='—'; hint.textContent = S.sightMode==='measure' ? 'Aim at cone 1 and tap Lock' : `Aim at cone ${S.sightCorner==='A'?'B':'A'} and tap Lock`; }
+  if(!camOn){ ang.textContent=''; hint.textContent=''; }
+  else if(!a){ ang.textContent='—'; hint.textContent='Waiting for the motion sensor…'; }
+  else if(lock===null){ ang.textContent='—'; hint.textContent = sg.turn===0 ? 'Aim along the goal line, hold still, tap Lock' : `Aim at the bottom of cone ${sg.aimAt}, hold still, tap Lock`; }
   else{
-    const delta=norm180(a.yaw-sightRef.yaw); refX=cx-delta*ppd;
-    if(S.sightMode==='set'){
-      const target=sightTurn(), rem=target-delta; lineX=cx+rem*ppd; on=Math.abs(rem)<=S.angTol;
-      ang.textContent=`${delta>=0?'R':'L'} ${fmt(Math.abs(delta),1)}°`;
-      hint.textContent = on ? `On 90°. Hold still and guide the helper into the crosshair.` :
-        Math.abs(delta)<5 && Math.abs(rem)>45 ? `Turn ${target>0?'right':'left'} 90°` : `Turn ${fmt(Math.abs(rem),1)}° more ${rem>0?'right':'left'}`;
-    } else {
-      const v = sightLock2 ? Math.abs(norm180(sightLock2.yaw-sightRef.yaw)) : Math.abs(delta);
-      ang.textContent=`${fmt(v,1)}°`; lineX=cx+(90*Math.sign(delta||1)-delta)*ppd; on=Math.abs(v-90)<=S.angTol;
-      hint.textContent = sightLock2 ? 'Measured. See the result below.' : 'Aim at cone 2 and tap Lock';
-    }
+    const d=ss.delta; refX=cx-d*ppd;
+    if(sg.measure){ ang.textContent=`${fmt(Math.abs(d),1)}°`; on=Math.abs(Math.abs(d)-90)<=0.2; lineX=cx+ss.rem*ppd; hint.textContent='Aim at cone A. It should read 90.0°'; }
+    else if(sg.turn===0){ on=Math.abs(d)<=0.2; lineX=refX; ang.textContent= on?'ON LINE':`${fmt(Math.abs(d),1)}° off`;
+      hint.textContent= on?`Helper: step into the crosshair ${fmt(sg.dist,1)} m out`:`Turn ${d>0?'left':'right'} back onto the line`; }
+    else { on=ss.on; lineX=cx+ss.rem*ppd; ang.textContent=`${fmt(Math.abs(d),1)}°`;
+      hint.textContent = on ? `90°. Helper: step into the crosshair ${fmt(sg.dist,1)} m from ${sg.from}` : `Turn ${fmt(Math.abs(ss.rem),1)}° more ${ss.rem>0?'right':'left'}`; }
   }
-  read.classList.toggle('on', on);
-  if(on && !lastOn && navigator.vibrate) navigator.vibrate(120); lastOn=on;
-  // reference cone line
-  if(refX!==null && refX>-20 && refX<w+20){ ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.setLineDash([6,6]); ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(refX,0); ctx.lineTo(refX,h); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle='#fff'; ctx.font='700 14px '+css('--f-display'); ctx.textAlign='center'; ctx.fillText(S.sightMode==='measure'?'1':(S.sightCorner==='A'?'B':'A'), refX, 18); }
-  // 90° target line
-  if(lineX!==null){ const x=Math.max(4,Math.min(w-4,lineX)); ctx.strokeStyle= on?'#5cf09a':'#ffd34d'; ctx.lineWidth=on?4:3; ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke();
-    ctx.fillStyle=ctx.strokeStyle; ctx.font='700 13px '+css('--f-body'); ctx.textAlign=x<40?'left':x>w-40?'right':'center'; ctx.fillText(lineX<0?'◀ 90°':lineX>w?'90° ▶':'90°', x, 36); }
-  // crosshair
-  ctx.strokeStyle= on?'#5cf09a':'#fff'; ctx.lineWidth=2; ctx.shadowColor='rgba(0,0,0,.6)'; ctx.shadowBlur=3;
-  ctx.beginPath(); ctx.moveTo(cx,cy-60); ctx.lineTo(cx,cy-8); ctx.moveTo(cx,cy+8); ctx.lineTo(cx,h); ctx.moveTo(cx-40,cy); ctx.lineTo(cx-8,cy); ctx.moveTo(cx+8,cy); ctx.lineTo(cx+40,cy); ctx.stroke();
-  ctx.beginPath(); ctx.arc(cx,cy,14,0,7); ctx.stroke(); ctx.shadowBlur=0;
+  read.classList.toggle('on',on); if(on&&!wasOn&&navigator.vibrate) navigator.vibrate(150); wasOn=on;
+  if(refX!==null && sg.turn!==0 && refX>-10 && refX<w+10){ ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.setLineDash([6,6]); ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(refX,0); ctx.lineTo(refX,h); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#fff'; ctx.font='700 15px Inter,sans-serif'; ctx.textAlign='center'; ctx.fillText(sg.aimAt,refX,64); }
+  if(lineX!==null){ const x=Math.max(4,Math.min(w-4,lineX)); ctx.strokeStyle=on?'#5cf09a':'#ffd34d'; ctx.lineWidth=on?4:3; ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke();
+    ctx.fillStyle=ctx.strokeStyle; ctx.font='700 14px Inter,sans-serif'; ctx.textAlign=x<50?'left':x>w-50?'right':'center';
+    ctx.fillText(lineX<0?'◀ turn':lineX>w?'turn ▶':(sg.turn===0?'line':'90°'), x, 84); }
+  ctx.strokeStyle=on?'#5cf09a':'#fff'; ctx.lineWidth=2; ctx.shadowColor='rgba(0,0,0,.7)'; ctx.shadowBlur=3;
+  ctx.beginPath(); ctx.moveTo(cx,cy-70); ctx.lineTo(cx,cy-9); ctx.moveTo(cx,cy+9); ctx.lineTo(cx,h); ctx.moveTo(cx-44,cy); ctx.lineTo(cx-9,cy); ctx.moveTo(cx+9,cy); ctx.lineTo(cx+44,cy); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx,cy,15,0,7); ctx.stroke(); ctx.shadowBlur=0;
 }
 
-/* ---------------- Tabs & wiring ---------------- */
-let curTab='pitch';
-function showTab(t){ curTab=t; document.querySelectorAll('.tab').forEach(e=>e.hidden=e.dataset.for!==t); if(t!=='sight') stopCam(); $('gpsBadge').hidden = t!=='gps';
-  document.querySelectorAll('#tabs button').forEach(b=>b.dataset.tab===t ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current'));
-  if(t==='gps') startGps();
-  if(t==='gps'||t==='sight') requestWake();
-  renderAll(); window.scrollTo(0,0); }
-function renderAll(){
-  const p=preset(); $('hdrPitch').textContent=`${p?p.name:'Custom'} · ${fmt(S.L,1)} × ${fmt(S.W,1)} m`;
-  renderPresets(); renderSight(); renderLayout(); renderTargets(); renderNav(); renderCheck(); $('selTol').value=String(S.tol); $('chkSim').checked=S.sim;
-  requestAnimationFrame(drawAll);
-}
-document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
-$('inL').onchange=()=>{ const v=parseFloat($('inL').value); if(v>=10&&v<=130){S.L=v; save(); renderAll();} };
-$('inW').onchange=()=>{ const v=parseFloat($('inW').value); if(v>=10&&v<=100){S.W=v; save(); renderAll();} };
-$('selBase').onchange=e=>{ S.base=e.target.value; S.placed={}; save(); renderAll(); };
-$('selSide').onchange=e=>{ S.side=e.target.value; S.placed={}; save(); renderAll(); };
-$('btnCapA').onclick=()=>beginCap('A');
-$('btnCapB').onclick=()=>{ if(!S.A){ toast('Capture corner A first.'); return; } beginCap('B'); };
-$('btnCapSave').onclick=saveCap;
-$('btnCapCancel').onclick=()=>{ cap=null; $('capLive').hidden=true; };
-$('selTol').onchange=e=>{ S.tol=parseFloat(e.target.value); save(); renderNav(); };
-$('btnCompass').onclick=enableCompass;
-$('btnPlaced').onclick=()=>{ if(!live||!frame()){ toast('Need a locked pitch and a GPS fix.'); return; }
-  S.placed[S.target]={lat:live.lat,lon:live.lon,acc:live.rawAcc}; const i=navOrder.indexOf(S.target);
-  const next=navOrder.slice(i+1).concat(navOrder.slice(0,i)).find(id=>!S.placed[id]); if(next) S.target=next;
-  save(); renderAll(); toast(next?'Saved. Next: '+next:'All points placed. Now square up in step 4.'); };
-$('chkSim').onchange=e=>{ S.sim=e.target.checked; save(); if(S.sim){ firstFix=null; startSim(); toast('Practice mode: tap the map to move.'); } else { stopSim(); live=null; recent=[]; startGps(); } };
-function mapTap(ev){ if(!S.sim) return; const c=ev.currentTarget, V=c._view; if(!V) return; const r=c.getBoundingClientRect();
-  const q=V.inv(ev.clientX-r.left, ev.clientY-r.top); simPos=fromENU(q); }
-$('map').addEventListener('pointerdown',mapTap); $('map1').addEventListener('pointerdown',mapTap);
-['inD1','inD2','inTri'].forEach(id=>$(id).addEventListener('input',renderCheck)); $('selTri').onchange=renderCheck;
-$('btnCopy').onclick=()=>{ const F=frame(); if(!F){toast('Lock the pitch first.');return;}
-  const csv='point,label,latitude,longitude\n'+points().map(p=>{const ll=fromENU(baseToENU(p.bx,p.by,F),S.A); return `${p.id},"${p.label}",${fmt(ll.lat,8)},${fmt(ll.lon,8)}`;}).join('\n');
-  (navigator.clipboard?navigator.clipboard.writeText(csv):Promise.reject()).then(()=>toast('Copied coordinates')).catch(()=>toast('Copy not allowed here.')); };
-$('btnReset').onclick=()=>$('resetConfirm').hidden=false;
-$('btnResetNo').onclick=()=>$('resetConfirm').hidden=true;
-$('btnResetYes').onclick=()=>{ S.A=null; S.B=null; S.placed={}; firstFix=null; $('resetConfirm').hidden=true; save(); renderAll(); toast('Cleared'); };
-let wake=null; function requestWake(){ try{ if('wakeLock' in navigator && !wake) navigator.wakeLock.request('screen').then(w=>{wake=w; w.addEventListener('release',()=>wake=null);}).catch(()=>{}); }catch(e){} }
-document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && (curTab==='gps'||curTab==='sight')) requestWake(); });
-window.addEventListener('resize',()=>{drawAll(); drawSight();});
-$('btnCamStart').onclick=startCam; $('btnLock').onclick=doLock;
-$('btnLockReset').onclick=()=>{ sightRef=null; sightLock2=null; renderSight(); drawSight(); };
-$('modeSet').onclick=()=>{ S.sightMode='set'; sightRef=null; sightLock2=null; save(); renderSight(); drawSight(); };
-$('modeMeasure').onclick=()=>{ S.sightMode='measure'; sightRef=null; sightLock2=null; save(); renderSight(); drawSight(); };
-document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>{ S.sightCorner=b.dataset.sc; sightRef=null; save(); renderSight(); drawSight(); });
-$('selAngTol').onchange=e=>{ S.angTol=parseFloat(e.target.value); save(); drawSight(); };
-$('selFov').onchange=e=>{ S.fov=parseFloat(e.target.value); save(); drawSight(); };
-$('inMeasDist').addEventListener('input', renderSight);
-if(S.sim) startSim();
+/* ---------- Buttons ---------- */
+$('btnMain').onclick=()=>{
+  const st=STEPS[S.step];
+  if(st.key==='check'){
+    if(camOn && lock===null){ doLock(); return; }
+    if(!confirmReset){ confirmReset=true; updateMain(); return; }
+    S.mDA=S.mAC=S.mBD=''; S.side=null; go(1); return;
+  }
+  if(st.sight){ if(!camOn){ startCam(); return; } if(lock===null){ doLock(); return; } }
+  go(S.step+1);
+};
+$('btnBack').onclick=()=>go(S.step-1);
+$('btnSize').onclick=()=>go(0);
+$('btnCamStart').onclick=startCam;
+window.addEventListener('resize',drawSight);
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
-renderAll();
+render();
 </script>
 </body>
 </html>
