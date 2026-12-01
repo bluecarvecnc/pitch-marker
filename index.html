@@ -104,6 +104,18 @@ table.pts{width:100%;border-collapse:collapse;font-size:13px}
 table.pts td,table.pts th{padding:6px 4px;border-bottom:1px solid var(--rule);text-align:left}
 table.pts td.n{font-family:var(--f-num);text-align:right;font-variant-numeric:tabular-nums}
 .tw{overflow-x:auto}
+.grid-gap{display:grid;gap:12px}
+.sightwrap{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:start}
+@media (max-width:420px){.sightwrap{grid-template-columns:1fr}.cornersvg{max-width:200px}}
+.cornersvg svg{width:100%;height:auto;display:block}
+.camcard{padding:12px}
+.cam{position:relative;width:100%;aspect-ratio:3/4;max-height:70vh;background:#0b1410;border-radius:8px;overflow:hidden}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.camread{position:absolute;left:0;right:0;bottom:0;padding:10px 12px;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;display:grid;gap:2px}
+.camread b{font:700 44px/1 var(--f-num);font-variant-numeric:tabular-nums}
+.camread span{font-size:14px;font-weight:600}
+.camread.on b{color:#5cf09a}
+.camtilt{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--warn);color:#fff;font-weight:600;font-size:13px;padding:6px 12px;border-radius:999px}
 .toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;z-index:9;max-width:90vw}
 @media (max-width:420px){.big-dist{font-size:52px}.arrow{width:92px;height:92px}.arrow svg{width:66px;height:66px}}
 @media (prefers-reduced-motion:reduce){.arrow svg{transition:none}}
@@ -115,12 +127,12 @@ table.pts td.n{font-family:var(--f-num);text-align:right;font-variant-numeric:ta
     <h1>Pitch Marker</h1>
     <div class="sub" id="hdrPitch">—</div>
   </div>
-  <div class="gps" id="gpsBadge"><span class="dot" id="gpsDot"></span><span id="gpsText">GPS off</span></div>
+  <div class="gps" id="gpsBadge" hidden><span class="dot" id="gpsDot"></span><span id="gpsText">GPS off</span></div>
 </header>
 
 <main>
 <!-- ============ STEP 1: PITCH ============ -->
-<div id="tab-pitch" class="tab">
+<div id="tab-pitch" class="tab" data-for="pitch">
   <section class="card">
     <span class="eyebrow">Step 1</span>
     <h2>Choose the pitch</h2>
@@ -139,18 +151,79 @@ table.pts td.n{font-family:var(--f-num);text-align:right;font-variant-numeric:ta
   <section class="card">
     <h3>How the 90° corners are made</h3>
     <ol class="steps small">
-      <li>You set <b>corner A</b> and the direction of the first line (<b>A → B</b>) with GPS.</li>
-      <li>The app calculates B, C and D so that every corner is exactly 90°, and every other mark from them.</li>
-      <li>You walk to each point with the live guide and drop a cone.</li>
-      <li>Phone GPS is only good to about 1–3 m, so finish with the <b>tape check</b> in step 4: diagonals or a 3‑4‑5 triangle. That is what makes the corners truly square.</li>
+      <li>Put cones at <b>A</b> and <b>B</b>, measured with a tape along the first line.</li>
+      <li><b>Sight</b> (step 2): stand over A, aim the camera at B, turn 90° and guide your helper to place <b>D</b>. Repeat from B to place <b>C</b>.</li>
+      <li><b>Square</b> (step 3): tape the two diagonals. The app tells you how far to slide C and D until both match.</li>
+      <li>The <b>GPS</b> tab is a backup for roughing out a big field quickly. It is only good to about 1–3 m.</li>
     </ol>
   </section>
 </div>
 
-<!-- ============ STEP 2: LAY OUT ============ -->
-<div id="tab-layout" class="tab" hidden>
+<!-- ============ SIGHT (visual, camera + gyro) ============ -->
+<div id="tab-sight" class="tab" data-for="sight" hidden>
   <section class="card">
-    <span class="eyebrow">Step 2</span>
+    <span class="eyebrow">Step 2 · Visual</span>
+    <h2>Sight the 90° corners</h2>
+    <p class="small muted">Works like a surveyor's optical square. Stand over a corner cone, aim the crosshair at the next cone and lock it. Then turn until the screen reads 90.0° and guide your helper into the crosshair.</p>
+    <div class="seg" role="group" aria-label="Sight mode">
+      <button id="modeSet" aria-pressed="true">Set out corners</button>
+      <button id="modeMeasure" aria-pressed="false">Measure a corner</button>
+    </div>
+    <div id="setPanel" class="grid-gap">
+      <div class="seg" role="group" aria-label="Corner">
+        <button data-sc="A" aria-pressed="true">At corner A</button>
+        <button data-sc="B" aria-pressed="false">At corner B</button>
+      </div>
+      <div class="sightwrap">
+        <div id="cornerSvg" class="cornersvg"></div>
+        <ol class="steps small" id="sightSteps"></ol>
+      </div>
+    </div>
+    <div id="measurePanel" class="grid-gap" hidden>
+      <p class="small">Stand over the corner cone. Lock on the cone along one line, then lock on the cone along the other line. The app gives the angle and how far to move the second cone.</p>
+      <label class="f">Distance from the corner to the second cone (m)<input type="number" id="inMeasDist" step="0.1" inputmode="decimal"></label>
+    </div>
+  </section>
+
+  <section class="card camcard">
+    <div class="cam" id="camBox">
+      <video id="camVideo" playsinline muted autoplay></video>
+      <canvas id="camOverlay"></canvas>
+      <div class="camread" id="camRead"><b id="camAngle">—</b><span id="camHint">Tap Start to open the camera and motion sensor</span></div>
+      <div class="camtilt" id="camTilt" hidden>Hold the phone upright</div>
+    </div>
+    <div class="row">
+      <button class="big primary" id="btnCamStart">Start</button>
+      <button class="big cone" id="btnLock" disabled>Lock on cone B</button>
+    </div>
+    <div class="row">
+      <button id="btnLockReset">Clear lock</button>
+      <label class="f" style="flex:1;min-width:120px">On-target window
+        <select id="selAngTol"><option value="0.1">±0.1°</option><option value="0.2" selected>±0.2°</option><option value="0.5">±0.5°</option></select>
+      </label>
+      <label class="f" style="flex:1;min-width:120px">Camera view width
+        <select id="selFov"><option value="40">40° (zoomed)</option><option value="50" selected>50° (most phones)</option><option value="60">60°</option><option value="70">70° (wide)</option></select>
+      </label>
+    </div>
+    <div class="result" id="measOut" hidden></div>
+  </section>
+
+  <section class="card">
+    <h3>Getting it accurate</h3>
+    <ul class="steps small">
+      <li>Stand with the phone directly over the corner cone. A tripod or a ranging pole with a phone clamp is best.</li>
+      <li>Sight the base of the far cone or a pole, not the top.</li>
+      <li>Swing back to the locked cone after placing the new one. It should read 0.0° (±0.2°). If not, the sensor has drifted, so lock again and repeat.</li>
+      <li>Phone gyros hold about ±0.3–0.5° over a quick turn. Over 100 m, 0.5° is about 87 cm, so finish with the tape check in the Square tab.</li>
+      <li>Keep away from steel goals, fences and cars while sighting.</li>
+    </ul>
+  </section>
+</div>
+
+<!-- ============ GPS: LAY OUT ============ -->
+<div id="tab-layout" class="tab" data-for="gps" hidden>
+  <section class="card">
+    <span class="eyebrow">GPS method (backup)</span>
     <h2>Set the first line</h2>
     <div class="grid2">
       <label class="f">A → B runs along the
@@ -206,9 +279,9 @@ table.pts td.n{font-family:var(--f-num);text-align:right;font-variant-numeric:ta
 </div>
 
 <!-- ============ STEP 3: MARK ============ -->
-<div id="tab-mark" class="tab" hidden>
+<div id="tab-mark" class="tab" data-for="gps" hidden>
   <section class="card" id="navCard">
-    <span class="eyebrow">Step 3</span>
+    <span class="eyebrow">GPS · walk to each point</span>
     <div class="row" style="justify-content:space-between">
       <h2 id="navTitle">Walk to a point</h2>
       <select id="selTol" style="width:auto" aria-label="Tolerance"><option value="0.5">±0.5 m</option><option value="1" selected>±1 m</option><option value="2">±2 m</option></select>
@@ -240,9 +313,9 @@ table.pts td.n{font-family:var(--f-num);text-align:right;font-variant-numeric:ta
 </div>
 
 <!-- ============ STEP 4: SQUARE ============ -->
-<div id="tab-check" class="tab" hidden>
+<div id="tab-check" class="tab" data-for="check" hidden>
   <section class="card">
-    <span class="eyebrow">Step 4</span>
+    <span class="eyebrow">Step 3</span>
     <h2>Square the corners to 90°</h2>
     <p class="small muted">Use a tape measure. This removes the GPS error and leaves you with true right angles.</p>
   </section>
@@ -293,9 +366,9 @@ table.pts td.n{font-family:var(--f-num);text-align:right;font-variant-numeric:ta
 
 <nav class="tabs" id="tabs">
   <button data-tab="pitch" aria-current="page"><b>1</b>Pitch</button>
-  <button data-tab="layout"><b>2</b>Lay out</button>
-  <button data-tab="mark"><b>3</b>Mark</button>
-  <button data-tab="check"><b>4</b>Square</button>
+  <button data-tab="sight"><b>2</b>Sight</button>
+  <button data-tab="check"><b>3</b>Square</button>
+  <button data-tab="gps"><b>GPS</b>Backup</button>
 </nav>
 <div class="toast" id="toast" hidden></div>
 
@@ -319,7 +392,7 @@ const GROUPS = [
 
 /* ---------------- State ---------------- */
 const DEF = {presetId:'s100', L:100, W:64, groups:{corners:true,halfway:true,boxes:false,spots:true,goals:false},
-  base:'goal', side:'left', A:null, B:null, placed:{}, target:'A', tol:1, sim:false};
+  base:'goal', side:'left', A:null, B:null, placed:{}, target:'A', tol:1, sim:false, sightMode:'set', sightCorner:'A', angTol:0.2, fov:50};
 let S = load();
 function load(){ try{ const j = JSON.parse(localStorage.getItem('pitchMarker.v1')); if(j) return Object.assign({}, DEF, j, {groups:Object.assign({},DEF.groups,j.groups||{})}); }catch(e){} return structuredClone(DEF); }
 function save(){ try{ localStorage.setItem('pitchMarker.v1', JSON.stringify(S)); }catch(e){} }
@@ -639,16 +712,152 @@ function triSvg(t){
   </svg>`;
 }
 
+/* ---------------- Visual sighting (camera + gyro optical square) ---------------- */
+// Direction the rear camera points, from W3C DeviceOrientation Euler angles (Z-X'-Y'').
+// It is the device's -Z axis in the earth frame. Independent of portrait/landscape.
+function camDir(a,b,g){
+  a*=D2R; b*=D2R; g*=D2R;
+  const cA=Math.cos(a), sA=Math.sin(a), cB=Math.cos(b), sB=Math.sin(b), cG=Math.cos(g), sG=Math.sin(g);
+  return {x:-(cG*sA*sB + cA*sG), y:-(sA*sG - cA*cG*sB), z:-(cB*cG)};
+}
+const norm180 = d => ((d%360)+540)%360-180;
+let oriBuf=[], sightRef=null, sightLock2=null, camStream=null, oriOn=false, lastOn=false, oriSeen=false;
+function onSightOri(e){
+  if(e.alpha==null || e.beta==null || e.gamma==null) return;
+  oriSeen=true;
+  const d=camDir(e.alpha,e.beta,e.gamma), h=Math.hypot(d.x,d.y);
+  oriBuf.push({x:d.x/(h||1), y:d.y/(h||1), tilt:Math.atan2(d.z,h)/D2R, t:performance.now()});
+  if(oriBuf.length>40) oriBuf.shift();
+  drawSight();
+}
+function avgYaw(ms){ const now=performance.now(); const arr=oriBuf.filter(o=>now-o.t<ms); if(!arr.length) return null;
+  let x=0,y=0,tl=0; arr.forEach(o=>{x+=o.x;y+=o.y;tl+=o.tilt;}); return {yaw:(Math.atan2(x,y)/D2R+360)%360, tilt:tl/arr.length, n:arr.length}; }
+function sightTurn(){ // +90 = turn right, -90 = turn left
+  const pitchLeft = S.side==='left';
+  if(S.sightCorner==='A') return pitchLeft ? -90 : 90;   // at A facing B
+  return pitchLeft ? 90 : -90;                            // at B facing A
+}
+async function startCam(){
+  // Motion sensor first: iOS needs this inside the tap
+  try{
+    if(typeof DeviceOrientationEvent!=='undefined' && typeof DeviceOrientationEvent.requestPermission==='function'){
+      const r=await Promise.race([DeviceOrientationEvent.requestPermission(), new Promise(res=>setTimeout(()=>res('timeout'),8000))]); if(r==='denied'){ toast('Motion sensor permission is needed to measure the angle.'); return; }
+    }
+  }catch(e){ toast('Motion sensor not available.'); }
+  if(!oriOn){ window.addEventListener('deviceorientation', onSightOri, true); oriOn=true; }
+  $('btnCamStart').textContent='Restart'; $('btnLock').disabled=false; renderSight(); drawSight();
+  try{
+    camStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:960}}, audio:false});
+    const v=$('camVideo'); v.srcObject=camStream; v.play().catch(()=>{});
+  }catch(e){ toast('Camera unavailable. You can still sight along the top edge of the phone.'); }
+  setTimeout(()=>{ if(!oriSeen) toast('No motion sensor readings. This needs a phone or tablet with a gyroscope.'); }, 2500);
+  renderSight(); drawSight();
+}
+function stopCam(){ if(camStream){ camStream.getTracks().forEach(t=>t.stop()); camStream=null; $('camVideo').srcObject=null; $('btnCamStart').textContent='Start'; } }
+function doLock(){
+  const a=avgYaw(300); if(!a){ toast('No sensor reading yet. Hold still for a moment, then lock.'); return; }
+  const now=performance.now(), spread=Math.max(...oriBuf.filter(o=>now-o.t<300).map(o=>Math.abs(norm180((Math.atan2(o.x,o.y)/D2R)-a.yaw))));
+  if(spread>0.6){ toast('Hold steady on the cone, then lock.'); return; }
+  if(Math.abs(a.tilt)>35){ toast('Hold the phone upright, camera facing the cone.'); return; }
+  if(S.sightMode==='measure' && sightRef && !sightLock2){ sightLock2={yaw:a.yaw}; }
+  else { sightRef={yaw:a.yaw}; sightLock2=null; }
+  if(navigator.vibrate) navigator.vibrate(60);
+  renderSight(); drawSight();
+}
+function renderSight(){
+  $('modeSet').setAttribute('aria-pressed', String(S.sightMode==='set'));
+  $('modeMeasure').setAttribute('aria-pressed', String(S.sightMode==='measure'));
+  $('setPanel').hidden = S.sightMode!=='set'; $('measurePanel').hidden = S.sightMode!=='measure';
+  document.querySelectorAll('[data-sc]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.sc===S.sightCorner)));
+  $('selAngTol').value=String(S.angTol); $('selFov').value=String(S.fov);
+  const {b,h}=dims(), line1 = S.base==='goal'?'goal line':'touchline', line2 = S.base==='goal'?'touchline':'goal line';
+  const turn=sightTurn(), dir=turn>0?'right':'left';
+  const from=S.sightCorner, to=from==='A'?'B':'A', place=from==='A'?'D':'C';
+  $('sightSteps').innerHTML = (from==='A'
+      ? `<li>Put cone <b>A</b> down. Tape <b>${fmt(b,2)} m</b> along the ${line1} and put cone <b>B</b> down.</li>`
+      : `<li>Cones A and B are in. Move over to cone <b>B</b>.</li>`)
+    + `<li>Stand directly over cone <b>${from}</b>, phone upright. Put the crosshair on the base of cone <b>${to}</b> and tap <b>Lock</b>.</li>`
+    + `<li>Turn <b>${dir}</b> until the screen reads <b>${dir==='right'?'R':'L'} 90.0°</b> and turns green.</li>`
+    + `<li>Guide your helper into the crosshair. They tape <b>${fmt(h,2)} m</b> from ${from} along the ${line2} and put cone <b>${place}</b> down.</li>`
+    + (from==='A' ? `<li>Then tap “At corner B” and repeat.</li>` : `<li>Check C to D measures <b>${fmt(b,2)} m</b>, then tape both diagonals in the Square tab (<b>${fmt(Math.hypot(b,h),2)} m</b> each).</li>`);
+  $('cornerSvg').innerHTML = cornerSvg();
+  $('btnLock').textContent = S.sightMode==='measure' ? (sightRef && !sightLock2 ? 'Lock on cone 2' : 'Lock on cone 1') : `Lock on cone ${to}`;
+  if(!$('inMeasDist').value) $('inMeasDist').value = fmt(h,1);
+  const mo=$('measOut');
+  if(S.sightMode==='measure' && sightRef && sightLock2){
+    const ang=Math.abs(norm180(sightLock2.yaw-sightRef.yaw)), err=ang-90, dist=parseFloat($('inMeasDist').value)||h, off=dist*Math.tan(Math.abs(err)*D2R);
+    const cls=Math.abs(err)<=0.2?'ok-t':Math.abs(err)<=0.5?'warn-t':'bad-t';
+    mo.hidden=false;
+    mo.innerHTML=`<span class="small muted">Corner angle</span><span class="v ${cls}">${fmt(ang,1)}°</span>`;
+    const p=document.createElement('p'); p.className='small';
+    p.textContent = Math.abs(err)<0.1 ? 'Square to within 0.1°.' :
+      `${fmt(Math.abs(err),1)}° ${err>0?'over':'under'} 90°. Move cone 2 about ${fmt(off*100,0)} cm sideways ${err>0?'towards':'away from'} the line to cone 1, keeping it ${fmt(dist,1)} m from the corner. Confirm with the tape check.`;
+    mo.appendChild(p);
+  } else mo.hidden=true;
+}
+function cornerSvg(){
+  // A bottom-left, B bottom-right; pitch above if it is on the left of A→B, below if on the right
+  const up=S.side==='left', y0=up?118:22, y1=up?22:118, at=S.sightCorner;
+  const P={A:[22,y0],B:[128,y0],C:[128,y1],D:[22,y1]};
+  const from=P[at], to=P[at==='A'?'B':'A'], tgt=P[at==='A'?'D':'C'];
+  const lbl=(k)=>{const [x,y]=P[k]; return `<text x="${x+(x<75?-12:12)}" y="${y+(y<70?-6:16)}" text-anchor="middle" font-family="var(--f-display)" font-weight="700" font-size="15" fill="var(--paint)">${k}</text>`;};
+  const sq=10, sx=to[0]>from[0]?1:-1, sy=tgt[1]>from[1]?1:-1;
+  return `<svg viewBox="0 0 150 140" role="img" aria-label="Corner diagram">
+    <rect width="150" height="140" rx="8" fill="var(--turf)"/>
+    <rect x="22" y="22" width="106" height="96" fill="none" stroke="var(--paint)" stroke-opacity=".35" stroke-width="2" stroke-dasharray="4 4"/>
+    <line x1="${from[0]}" y1="${from[1]}" x2="${to[0]}" y2="${to[1]}" stroke="var(--paint)" stroke-width="3"/>
+    <line x1="${from[0]}" y1="${from[1]}" x2="${tgt[0]}" y2="${tgt[1]}" stroke="#ffd34d" stroke-width="3"/>
+    <path d="M${from[0]+sx*sq} ${from[1]} V${from[1]+sy*sq} H${from[0]}" fill="none" stroke="#ffd34d" stroke-width="2"/>
+    ${['A','B','C','D'].map(k=>`<circle cx="${P[k][0]}" cy="${P[k][1]}" r="${k===at?7:5}" fill="${k===at||k===(at==='A'?'B':'A')?'var(--cone)':(k===(at==='A'?'D':'C')?'#ffd34d':'var(--paint)')}" fill-opacity="${k===at||k===(at==='A'?'B':'A')||k===(at==='A'?'D':'C')?1:.4}"/>`).join('')}
+    ${['A','B','C','D'].map(lbl).join('')}
+  </svg>`;
+}
+function drawSight(){
+  const c=$('camOverlay'); if(!c || !c.offsetParent) return;
+  const {w,h,dpr}=sizeCanvas(c), ctx=c.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+  const cx=w/2, cy=h/2, ppd=w/S.fov, a=avgYaw(250);
+  const read=$('camRead'), ang=$('camAngle'), hint=$('camHint');
+  $('camTilt').hidden = !(a && Math.abs(a.tilt)>30);
+  let on=false, lineX=null, refX=null;
+  if(!a){ ang.textContent='—'; hint.textContent = oriOn ? 'Waiting for the motion sensor…' : 'Tap Start to open the camera and motion sensor'; }
+  else if(!sightRef){ ang.textContent='—'; hint.textContent = S.sightMode==='measure' ? 'Aim at cone 1 and tap Lock' : `Aim at cone ${S.sightCorner==='A'?'B':'A'} and tap Lock`; }
+  else{
+    const delta=norm180(a.yaw-sightRef.yaw); refX=cx-delta*ppd;
+    if(S.sightMode==='set'){
+      const target=sightTurn(), rem=target-delta; lineX=cx+rem*ppd; on=Math.abs(rem)<=S.angTol;
+      ang.textContent=`${delta>=0?'R':'L'} ${fmt(Math.abs(delta),1)}°`;
+      hint.textContent = on ? `On 90°. Hold still and guide the helper into the crosshair.` :
+        Math.abs(delta)<5 && Math.abs(rem)>45 ? `Turn ${target>0?'right':'left'} 90°` : `Turn ${fmt(Math.abs(rem),1)}° more ${rem>0?'right':'left'}`;
+    } else {
+      const v = sightLock2 ? Math.abs(norm180(sightLock2.yaw-sightRef.yaw)) : Math.abs(delta);
+      ang.textContent=`${fmt(v,1)}°`; lineX=cx+(90*Math.sign(delta||1)-delta)*ppd; on=Math.abs(v-90)<=S.angTol;
+      hint.textContent = sightLock2 ? 'Measured. See the result below.' : 'Aim at cone 2 and tap Lock';
+    }
+  }
+  read.classList.toggle('on', on);
+  if(on && !lastOn && navigator.vibrate) navigator.vibrate(120); lastOn=on;
+  // reference cone line
+  if(refX!==null && refX>-20 && refX<w+20){ ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.setLineDash([6,6]); ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(refX,0); ctx.lineTo(refX,h); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#fff'; ctx.font='700 14px '+css('--f-display'); ctx.textAlign='center'; ctx.fillText(S.sightMode==='measure'?'1':(S.sightCorner==='A'?'B':'A'), refX, 18); }
+  // 90° target line
+  if(lineX!==null){ const x=Math.max(4,Math.min(w-4,lineX)); ctx.strokeStyle= on?'#5cf09a':'#ffd34d'; ctx.lineWidth=on?4:3; ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,h); ctx.stroke();
+    ctx.fillStyle=ctx.strokeStyle; ctx.font='700 13px '+css('--f-body'); ctx.textAlign=x<40?'left':x>w-40?'right':'center'; ctx.fillText(lineX<0?'◀ 90°':lineX>w?'90° ▶':'90°', x, 36); }
+  // crosshair
+  ctx.strokeStyle= on?'#5cf09a':'#fff'; ctx.lineWidth=2; ctx.shadowColor='rgba(0,0,0,.6)'; ctx.shadowBlur=3;
+  ctx.beginPath(); ctx.moveTo(cx,cy-60); ctx.lineTo(cx,cy-8); ctx.moveTo(cx,cy+8); ctx.lineTo(cx,h); ctx.moveTo(cx-40,cy); ctx.lineTo(cx-8,cy); ctx.moveTo(cx+8,cy); ctx.lineTo(cx+40,cy); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx,cy,14,0,7); ctx.stroke(); ctx.shadowBlur=0;
+}
+
 /* ---------------- Tabs & wiring ---------------- */
 let curTab='pitch';
-function showTab(t){ curTab=t; document.querySelectorAll('.tab').forEach(e=>e.hidden=e.id!=='tab-'+t);
+function showTab(t){ curTab=t; document.querySelectorAll('.tab').forEach(e=>e.hidden=e.dataset.for!==t); if(t!=='sight') stopCam(); $('gpsBadge').hidden = t!=='gps';
   document.querySelectorAll('#tabs button').forEach(b=>b.dataset.tab===t ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current'));
-  if(t==='layout'||t==='mark') startGps();
-  if(t==='mark') requestWake();
+  if(t==='gps') startGps();
+  if(t==='gps'||t==='sight') requestWake();
   renderAll(); window.scrollTo(0,0); }
 function renderAll(){
   const p=preset(); $('hdrPitch').textContent=`${p?p.name:'Custom'} · ${fmt(S.L,1)} × ${fmt(S.W,1)} m`;
-  renderPresets(); renderLayout(); renderTargets(); renderNav(); renderCheck(); $('selTol').value=String(S.tol); $('chkSim').checked=S.sim;
+  renderPresets(); renderSight(); renderLayout(); renderTargets(); renderNav(); renderCheck(); $('selTol').value=String(S.tol); $('chkSim').checked=S.sim;
   requestAnimationFrame(drawAll);
 }
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
@@ -678,8 +887,16 @@ $('btnReset').onclick=()=>$('resetConfirm').hidden=false;
 $('btnResetNo').onclick=()=>$('resetConfirm').hidden=true;
 $('btnResetYes').onclick=()=>{ S.A=null; S.B=null; S.placed={}; firstFix=null; $('resetConfirm').hidden=true; save(); renderAll(); toast('Cleared'); };
 let wake=null; function requestWake(){ try{ if('wakeLock' in navigator && !wake) navigator.wakeLock.request('screen').then(w=>{wake=w; w.addEventListener('release',()=>wake=null);}).catch(()=>{}); }catch(e){} }
-document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && curTab==='mark') requestWake(); });
-window.addEventListener('resize',drawAll);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && (curTab==='gps'||curTab==='sight')) requestWake(); });
+window.addEventListener('resize',()=>{drawAll(); drawSight();});
+$('btnCamStart').onclick=startCam; $('btnLock').onclick=doLock;
+$('btnLockReset').onclick=()=>{ sightRef=null; sightLock2=null; renderSight(); drawSight(); };
+$('modeSet').onclick=()=>{ S.sightMode='set'; sightRef=null; sightLock2=null; save(); renderSight(); drawSight(); };
+$('modeMeasure').onclick=()=>{ S.sightMode='measure'; sightRef=null; sightLock2=null; save(); renderSight(); drawSight(); };
+document.querySelectorAll('[data-sc]').forEach(b=>b.onclick=()=>{ S.sightCorner=b.dataset.sc; sightRef=null; save(); renderSight(); drawSight(); });
+$('selAngTol').onchange=e=>{ S.angTol=parseFloat(e.target.value); save(); drawSight(); };
+$('selFov').onchange=e=>{ S.fov=parseFloat(e.target.value); save(); drawSight(); };
+$('inMeasDist').addEventListener('input', renderSight);
 if(S.sim) startSim();
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 renderAll();
