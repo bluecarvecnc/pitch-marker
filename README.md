@@ -27,6 +27,12 @@ Tap **Check an existing field**, then walk to each painted corner and tap where 
 
 At the end you get a pass/fail report you can copy. Pass marks follow the "pass if within" setting. Marking sizes are on the start screen. The 11v11 defaults are the Laws of the Game sizes; the MiniRoos penalty areas are set to 12 × 5 m, so confirm those with your association.
 
+## Stopping drift: Re-align
+
+AR tracking slowly drifts as you walk. To cancel it, stand at any cone you've already placed (or a corner you've marked when checking a field), tap **⌖ Re-align on a cone**, aim the dot at the bottom of the cone and tap **Re-align here**. The whole drawing snaps back onto that cone.
+
+Re-align on a second cone at least 8 m away within 90 seconds and the app also corrects rotation. A good habit: re-align on the nearest corner before marking goals, the centre line or boundary cones, and on the two corners of a goal line before checking its goal and boxes.
+
 ## Accuracy
 
 AR tracking drifts slowly as you walk, typically a few centimetres to a metre over a full-size pitch depending on light and grass texture. The walk back to A shows the drift, and the tape check on the diagonals fixes it.

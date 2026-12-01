@@ -123,6 +123,7 @@ ol.steps{margin:0;padding-left:20px;display:grid;gap:6px}
       <li>Follow the yellow line on the ground to B. Put the cone in the ring.</li>
       <li>Repeat for C and D. Every corner is 90°.</li>
       <li>Then pick <b>Goals</b>, <b>Centre line</b> or <b>Boundary cones</b>, and follow the line to each one.</li>
+      <li>Drawing slipping off your cones? Stand at any cone you've placed, tap <b>⌖ Re-align</b>, aim at it and tap <b>Re-align here</b>. Do a second cone within 90 seconds to fix rotation too.</li>
     </ol>
     <div class="note" id="support">Checking whether this phone supports AR…</div>
     <button class="go" id="btnStart" disabled>Start AR</button>
@@ -157,6 +158,7 @@ ol.steps{margin:0;padding-left:20px;display:grid;gap:6px}
       <div style="flex:1;display:grid;gap:10px">
         <button id="btnFlip" hidden>Pitch on the other side ⇄</button>
         <button id="btnSkip" hidden>Skip this cone</button>
+        <button id="btnRealign" hidden>⌖ Re-align on a cone</button>
         <button id="btnBackStep">Back a step</button>
       </div>
     </div>
@@ -378,7 +380,7 @@ async function startAR(mode='mark'){
   refSpace=renderer.xr.getReferenceSpace();
   const viewer=await session.requestReferenceSpace('viewer');
   hitSource=await session.requestHitTestSource({space:viewer});
-  Object.assign(ST,{mode, stage: mode==='verify'?'vA':'A', A:null, floorY:null, u:null, side:'left', closure:null, seq:null, placed:new Set(), done:{}, vc:{}, vres:[], vdone:{}, report:null, vseq:null});
+  Object.assign(ST,{mode, stage: mode==='verify'?'vA':'A', A:null, floorY:null, u:null, side:'left', closure:null, seq:null, placed:new Set(), done:{}, vc:{}, vres:[], vdone:{}, report:null, vseq:null, anchors:[], realign:false, realignHit:null});
   if(vGroup){ scene.remove(vGroup); vGroup=null; } $('report').hidden=true; $('verify').hidden=true;
   $('mGoals').hidden=$('mCentre').hidden=$('mBound').hidden=false; $('mFinish').textContent='Check cone A and finish'; $('menu').querySelectorAll('.vbtn').forEach(b=>b.remove()); $('btnSkip').textContent='Skip this cone';
   if(pitchGroup){ scene.remove(pitchGroup); pitchGroup=null; }
@@ -399,13 +401,15 @@ function onFrame(t, frame){
   tmpQ.set(o.x,o.y,o.z,o.w); const f=new THREE.Vector3(0,0,-1).applyQuaternion(tmpQ);
   ST.fwd=new THREE.Vector3(f.x,0,f.z).normalize(); ST.cam=new THREE.Vector3(p.x,p.y,p.z);
   // aim point on the ground: hit test before A is set, then ray against the known ground plane (works far away)
-  ST.aim=null;
-  if(ST.floorY==null){
+  ST.aim=null; ST.realignHit=null;
+  if(ST.floorY==null || ST.realign){   // hit test when setting the ground, and when re-aligning (it also re-reads the ground height)
     const hits=hitSource?frame.getHitTestResults(hitSource):[];
-    if(hits.length){ const hp=hits[0].getPose(refSpace).transform.position; ST.aim=new THREE.Vector3(hp.x,hp.y,hp.z); }
-  } else if(f.y<-0.005){ const k=(ST.floorY-p.y)/f.y; if(k>0&&k<300) ST.aim=new THREE.Vector3(p.x+f.x*k, ST.floorY, p.z+f.z*k); }
-  reticle.visible = !!ST.aim && (ST.stage==='A'||ST.stage==='dir'); if(ST.aim) reticle.position.copy(ST.aim);
+    if(hits.length){ const hp=hits[0].getPose(refSpace).transform.position; ST.aim=new THREE.Vector3(hp.x,hp.y,hp.z); if(ST.realign){ ST.realignHit=hp.y; ST.aim.y=ST.floorY; } }
+  }
+  if(!ST.aim && ST.floorY!=null && f.y<-0.005){ const k=(ST.floorY-p.y)/f.y; if(k>0&&k<300) ST.aim=new THREE.Vector3(p.x+f.x*k, ST.floorY, p.z+f.z*k); }
+  reticle.visible = !!ST.aim && (ST.stage==='A'||ST.stage==='dir'||ST.realign); if(ST.aim) reticle.position.copy(ST.aim);
   if(ST.floorY!=null) ST.user=new THREE.Vector3(p.x, ST.floorY, p.z);
+  if(ST.realign){ $('btnMain').disabled=!ST.aim; drawMiniAny(); renderer.render(scene,camera); return; }
   if(ST.mode==='verify'){ verifyFrame(); renderer.render(scene,camera); return; }
 
   if(ST.stage==='dir' && ST.aim){ // live preview of the whole pitch as you point
@@ -433,6 +437,10 @@ function onFrame(t, frame){
 }
 
 function updateUI(){
+  const rb=$('btnRealign'); rb.hidden=!realignAllowed(); rb.textContent=ST.realign?'Cancel re-align':'⌖ Re-align on a cone';
+  if(ST.realign){ $('arStep').textContent='Re-align'; $('arSay').textContent='Aim the dot at the bottom of a cone you have already placed, then tap Re-align here. The drawing snaps back onto it.';
+    $('menu').hidden=true; $('btnSkip').hidden=true; $('btnFlip').hidden=true; $('btnBackStep').hidden=true; $('mini').hidden=false;
+    const m=$('btnMain'); m.hidden=false; m.className='go'; m.textContent='Re-align here'; guide.visible=false; ring.visible=false; $('arDist').textContent=''; $('arDir').textContent=''; return; }
   if(ST.mode==='verify') return updateUIVerify();
   const s=ST.stage, step=$('arStep'), say=$('arSay'), main=$('btnMain'); main.className='go';
   $('btnFlip').hidden = !(s==='dir'||s==='B');
@@ -452,13 +460,14 @@ function updateUI(){
   if(s==='back'){ step.textContent='Check'; say.textContent='Walk back to cone A. If the ring sits on the cone, the tracking held. Then check the diagonals with a tape.'; main.textContent='Finish'; main.className='go next'; }
 }
 $('btnMain').onclick=()=>{
+  if(ST.realign) return doRealign();
   if(ST.mode==='verify') return verifyMain();
   const s=ST.stage;
-  if(s==='A'){ if(!ST.aim) return; ST.A=ST.aim.clone(); ST.floorY=ST.aim.y; ST.stage='dir'; }
+  if(s==='A'){ if(!ST.aim) return; ST.A=ST.aim.clone(); ST.floorY=ST.aim.y; ST.placed.add('A'); ST.stage='dir'; }
   else if(s==='dir'){ if(!ST.u) return; ST.stage='B'; }
-  else if(s==='B'){ ST.stage='C'; }
-  else if(s==='C'){ ST.stage='D'; }
-  else if(s==='D'){ ST.stage='menu'; }
+  else if(s==='B'){ ST.placed.add('B'); ST.stage='C'; }
+  else if(s==='C'){ ST.placed.add('C'); ST.stage='D'; }
+  else if(s==='D'){ ST.placed.add('D'); ST.stage='menu'; }
   else if(s==='seq'){ const q=ST.seq; ST.placed.add(q.pts[q.i].id); return seqNext(); }
   else if(s==='back'){ ST.closure=ST.lastDist; ST.stage='done'; session.end(); return; }
   ST.wasOn=false; updateUI();
@@ -547,7 +556,7 @@ function verifyMain(){
   updateUI();
 }
 function recordCheck(actual){
-  const q=ST.vseq, t=q.pts[q.i]; let res={key:q.key, label:t.label, missing:!actual};
+  const q=ST.vseq, t=q.pts[q.i]; let res={key:q.key, label:t.label, missing:!actual, actual: actual?actual.clone():null};
   if(actual){ const d=new THREE.Vector3(actual.x-t.pos.x,0,actual.z-t.pos.z); res.dist=d.length(); res.along=d.dot(t.f.e); res.dep=d.dot(t.f.n);
     vPin(new THREE.Vector3(actual.x,0,actual.z), res.dist<=S.tol?0x3fbf74:0xef6a5d); }
   ST.vres=ST.vres.filter(r=>r.label!==t.label); ST.vres.push(res);
@@ -589,7 +598,7 @@ function updateUIVerify(){
     if(q.marker) vGroup.remove(q.marker); q.marker=vPin(new THREE.Vector3(t.pos.x,0,t.pos.z),0xffd34d,''); }
 }
 function verifyFrame(){
-  const s=ST.stage; reticle.visible=!!ST.aim && (VSTAGES.includes(s)||s==='vSeq');
+  const s=ST.stage; reticle.visible=!!ST.aim && (VSTAGES.includes(s)||s==='vSeq'||ST.realign);
   guide.visible=false; ring.visible=false; let dist='', dir='', on=false;
   if(VSTAGES.includes(s) && s!=='vA' && ST.aim){ const prev=ST.vc[{vB:'A',vC:'B',vD:'C'}[s]], exp={vB:S.W,vC:S.L,vD:S.W}[s], m=hdist(prev,ST.aim);
     dist=`${fmt(m,2)} m`; dir=`from corner ${{vB:'A',vC:'B',vD:'C'}[s]} (should be ${exp} m)`; }
@@ -640,6 +649,56 @@ function showReport(){
 $('btnCopyReport').onclick=()=>{ const txt=[...$('reportTable').querySelectorAll('tr')].map(tr=>[...tr.children].map(c=>c.textContent).join('  ')).join('\n');
   (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>$('btnCopyReport').textContent='Copied').catch(()=>{}); };
 
+/* ================= RE-ALIGN ON A PLACED CONE (cancels drift) ================= */
+// Translation comes from the cone you re-align on. If you re-aligned on another cone at least 8 m away
+// in the last 90 s, the pair also fixes rotation.
+const angXZ=(x,z)=>Math.atan2(-z,x);               // angle that a rotation about Y adds to
+const rotXZ=(x,z,r)=>({x:x*Math.cos(r)+z*Math.sin(r), z:-x*Math.sin(r)+z*Math.cos(r)});
+function realignCands(){
+  if(ST.mode==='verify') return Object.entries(ST.vc).map(([k,p])=>({id:k, label:`corner ${k}`, world:p}));
+  const all=[...goalPts(),...centrePts(),...boundaryPts()];
+  return [...ST.placed].map(id=> id.length===1 ? cornerPt(id) : all.find(q=>q.id===id)).filter(Boolean)
+    .map(q=>({id:q.id, label: q.id.length===1?`cone ${q.id}`:(q.label||'cone'), l:{x:q.x,d:q.d}, world:localWorld(q.x,q.d)}));
+}
+function doRealign(){
+  if(!ST.aim){ return; }
+  const w=ST.aim.clone(), c=realignCands().map(q=>({...q, off:hdist(q.world,w)})).sort((a,b)=>a.off-b.off)[0];
+  if(!c || c.off>4){ $('arSay').textContent='No placed cone within 4 m of the dot. Aim right at the bottom of one of your cones.'; return; }
+  if(ST.realignHit!=null) ST.floorY=ST.realignHit;      // the ground height can drift too
+  const now=Date.now(), prev=ST.anchors.filter(a=>a.id!==c.id && now-a.t<90000 && hdist(a.w,w)>=8).pop();
+  let turned=0;
+  if(ST.mode==='verify'){
+    const old=c.world.clone(); let r=0;
+    if(prev && ST.vc[prev.id]){ const sp=ST.vc[prev.id]; r=angXZ(w.x-prev.w.x,w.z-prev.w.z)-angXZ(old.x-sp.x,old.z-sp.z); r=Math.atan2(Math.sin(r),Math.cos(r)); }
+    turned=r;
+    const tf=p=>{ if(!p) return p; const q=rotXZ(p.x-old.x,p.z-old.z,r); return new THREE.Vector3(w.x+q.x, ST.floorY, w.z+q.z); };
+    const tv=v=>{ const q=rotXZ(v.x,v.z,r); return new THREE.Vector3(q.x,0,q.z); };
+    Object.keys(ST.vc).forEach(k=>ST.vc[k]=tf(ST.vc[k]));
+    ST.vres.forEach(x=>{ if(x.actual) x.actual=tf(x.actual); });
+    if(ST.vseq) ST.vseq.pts.forEach(t=>{ t.pos=tf(t.pos); }); if(ST.vseq){ const fs=new Set(ST.vseq.pts.map(t=>t.f)); fs.forEach(f=>{ f.m=tf(f.m); f.e=tv(f.e); f.n=tv(f.n); }); ST.vseq.marker=null; }
+    vReset(); vGroup.position.y=ST.floorY; const ks=['A','B','C','D'].filter(k=>ST.vc[k]);
+    ks.forEach((k,i)=>{ vPin(ST.vc[k].clone().setY(0),0xff7b36,k); if(i) vLine(ST.vc[ks[i-1]].clone().setY(0),ST.vc[k].clone().setY(0),0xffffff); });
+    if(ks.length===4) vLine(ST.vc.D.clone().setY(0),ST.vc.A.clone().setY(0),0xffffff);
+    ST.vres.forEach(x=>{ if(x.actual) vPin(new THREE.Vector3(x.actual.x,0,x.actual.z), x.dist<=S.tol?0x3fbf74:0xef6a5d); });
+  } else {
+    const s=ST.side==='right'?1:-1, oldR=Math.atan2(-ST.u.z,ST.u.x); let r=oldR;
+    if(prev){ r=angXZ(w.x-prev.w.x,w.z-prev.w.z)-angXZ(c.l.x-prev.l.x, s*(c.l.d-prev.l.d)); }
+    turned=Math.atan2(Math.sin(r-oldR),Math.cos(r-oldR));
+    ST.u=new THREE.Vector3(Math.cos(r),0,-Math.sin(r));
+    const q=rotXZ(c.l.x, s*c.l.d, r); ST.A=new THREE.Vector3(w.x-q.x, ST.floorY, w.z-q.z); placePitch();
+  }
+  ST.anchors.push({id:c.id, l:c.l, w, t:now});
+  ST.realign=false; updateUI();
+  const msg=`Re-aligned on ${c.label}: moved ${fmt(c.off*100,0)} cm`+(Math.abs(turned)>0.0005?`, turned ${fmt(Math.abs(turned)*180/Math.PI,2)}°`:'')+(prev?'':'. Re-align on a second cone within 90 s to also fix rotation.');
+  $('arSay').textContent=msg; ST.realignMsgUntil=performance.now()+4000;
+}
+function realignAllowed(){
+  if(ST.mode==='verify') return !!ST.vc.A && ST.stage!=='vA';
+  return ['B','C','D','menu','seq','back'].includes(ST.stage);
+}
+$('btnRealign').onclick=()=>{ ST.realign=!ST.realign; updateUI(); };
+
+function drawMiniAny(){ if(ST.mode==='verify') drawMiniVerify(); else drawMini(); }
 /* ---------------- Mini-map (true proportion) ---------------- */
 function drawMini(){
   const c=$('mini'), g=c.getContext('2d'), W=S.W, L=S.L;
