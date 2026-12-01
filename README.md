@@ -18,6 +18,15 @@ Pitch sizes for Football Victoria juniors (MiniRoos 4v4, 7v7, 9v9 and junior 11v
 
 Needs an Android phone with Chrome and "Google Play Services for AR" (ARCore). iPhone browsers don't support web AR.
 
+## Checking an existing field
+
+Tap **Check an existing field**, then walk to each painted corner and tap where the lines meet. The app reports:
+
+- all four corner angles, the side lengths against the chosen size, and both diagonals
+- then, for **goals, penalty spots, penalty areas, goal areas and the centre line**, it shows a ring where each mark *should* be (worked out from the corners you tapped). Tap the real mark and it tells you how far out it is and which way.
+
+At the end you get a pass/fail report you can copy. Pass marks follow the "pass if within" setting. Marking sizes are on the start screen. The 11v11 defaults are the Laws of the Game sizes; the MiniRoos penalty areas are set to 12 × 5 m, so confirm those with your association.
+
 ## Accuracy
 
 AR tracking drifts slowly as you walk, typically a few centimetres to a metre over a full-size pitch depending on light and grass texture. The walk back to A shows the drift, and the tape check on the diagonals fixes it.

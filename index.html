@@ -47,6 +47,10 @@ ol.steps{margin:0;padding-left:20px;display:grid;gap:6px}
 .result .v{font:700 24px/1.1 var(--f-num)}
 .ok-t{color:var(--good)} .warn-t{color:var(--warn)} .bad-t{color:var(--bad)}
 .check{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
+.pts{width:100%;border-collapse:collapse;font-size:14px}
+.pts td,.pts th{padding:7px 4px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+.pts th{font:700 16px var(--f-display);text-transform:uppercase;letter-spacing:.04em;padding-top:14px}
+.pts td.n{font-family:var(--f-num);font-size:13px}
 .check span{font:700 15px var(--f-num);padding-bottom:14px;white-space:nowrap;color:var(--muted)}
 
 /* ---- AR overlay (always dark, it sits on the camera image) ---- */
@@ -64,7 +68,7 @@ ol.steps{margin:0;padding-left:20px;display:grid;gap:6px}
 #ar .row button.go{background:var(--cone);flex:1}
 #ar .row button.go.next{background:#1f8a4a}
 #ar .menu{display:grid;gap:8px}
-#ar .menu button{background:rgba(255,255,255,.16);border:0;color:#fff;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 16px;backdrop-filter:blur(6px)}
+#ar .menu button{background:rgba(255,255,255,.16);border:0;color:#fff;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 16px;backdrop-filter:blur(6px)}
 #ar .menu button small{font-weight:500;opacity:.8}
 #ar .menu button.done{background:rgba(31,138,74,.55)}
 #ar .menu button.fin{background:var(--cone);justify-content:center}
@@ -99,6 +103,19 @@ ol.steps{margin:0;padding-left:20px;display:grid;gap:6px}
   </section>
 
   <section class="card">
+    <h2>Markings to check</h2>
+    <p class="small muted">Used when checking an existing field. Leave a box at 0 if that marking isn't used. MiniRoos penalty areas vary by association, so confirm yours.</p>
+    <div class="grid2">
+      <label class="f">Penalty area width (m)<input type="text" id="inPaW" inputmode="decimal" autocomplete="off"></label>
+      <label class="f">Penalty area depth (m)<input type="text" id="inPaD" inputmode="decimal" autocomplete="off"></label>
+      <label class="f">Goal area width (m)<input type="text" id="inGaW" inputmode="decimal" autocomplete="off"></label>
+      <label class="f">Goal area depth (m)<input type="text" id="inGaD" inputmode="decimal" autocomplete="off"></label>
+      <label class="f">Penalty spot from goal line (m)<input type="text" id="inSpot" inputmode="decimal" autocomplete="off"></label>
+      <label class="f">Pass if within<select id="selTol"><option value="0.1">±10 cm</option><option value="0.2">±20 cm</option><option value="0.3">±30 cm</option><option value="0.5">±50 cm</option></select></label>
+    </div>
+  </section>
+
+  <section class="card">
     <h2>How it works</h2>
     <ol class="steps">
       <li>Put down cone A. Aim the dot at it and tap <b>Set A</b>.</li>
@@ -109,6 +126,16 @@ ol.steps{margin:0;padding-left:20px;display:grid;gap:6px}
     </ol>
     <div class="note" id="support">Checking whether this phone supports AR…</div>
     <button class="go" id="btnStart" disabled>Start AR</button>
+    <button id="btnCheck" disabled>Check an existing field</button>
+    <p class="small muted">Checking: walk to each painted corner and tap it. The app measures the angles, sides and diagonals, then shows where the goals, spots, boxes and halfway line should be so you can tap the real marks.</p>
+  </section>
+
+  <section class="card" id="report" hidden>
+    <h2>Field check report</h2>
+    <p class="small muted">Measured with AR tracking. Expect a few centimetres of error near you and more over long walks. Confirm any fail with a tape before repainting.</p>
+    <div style="overflow-x:auto"><table class="pts" id="reportTable"></table></div>
+    <p class="small" id="reportFix"></p>
+    <button id="btnCopyReport">Copy report</button>
   </section>
 
   <section class="card" id="verify" hidden>
@@ -154,7 +181,10 @@ const PRESETS = [
   ['Junior · 11v11', [['U12–U13 · 11v11',82,55,7.32],['U14 and older · 11v11',100,64,7.32]]],
   ['Senior', [['Senior · standard',100,64,7.32],['Senior · international',105,68,7.32],['Senior · compact',95,60,7.32]]],
 ];
-let S = {name:'Senior · standard', L:100, W:64, goal:7.32, space:10};
+// [penalty area w, d, goal area w, d, penalty spot]; MiniRoos boxes from FV's field-dimension sheet (12 × 5 m, no goal area or spot)
+const FULL_MARKS=[40.32,16.5,18.32,5.5,11];
+const MARKS={'U6–U7 · 4v4':[0,0,0,0,0],'U8–U9 · 7v7':[12,5,0,0,0],'U10–U11 · 9v9':[12,5,0,0,0]};
+let S = {name:'Senior · standard', L:100, W:64, goal:7.32, space:10, paW:40.32, paD:16.5, gaW:18.32, gaD:5.5, spot:11, tol:0.3};
 try{ Object.assign(S, JSON.parse(localStorage.getItem('pitchMarker.v3'))||{}); }catch(e){}
 const save=()=>{ try{ localStorage.setItem('pitchMarker.v3', JSON.stringify(S)); }catch(e){} };
 const $=id=>document.getElementById(id);
@@ -168,7 +198,7 @@ function renderHome(fillInputs=true){
   if(fillInputs){ $('inL').value=S.L; $('inW').value=S.W; }
   $('btnStart').textContent=`Start AR · ${S.L} × ${S.W} m`;
   $('preview').innerHTML=pitchSvg(S.L,S.W);
-  if(fillInputs){ $('inGoal').value=S.goal; $('selSpace').value=String(S.space); }
+  if(fillInputs){ $('inGoal').value=S.goal; $('selSpace').value=String(S.space); $('inPaW').value=S.paW; $('inPaD').value=S.paD; $('inGaW').value=S.gaW; $('inGaD').value=S.gaD; $('inSpot').value=S.spot; $('selTol').value=String(S.tol); }
   extraInfo();
   const d=Math.hypot(S.L,S.W); $('tAC').textContent=`should be ${fmt(d,2)}`; $('tBD').textContent=`should be ${fmt(d,2)}`;
 }
@@ -190,7 +220,7 @@ function pitchSvg(L,W){
 let sizeOk=true, arOk=false;
 $('selPreset').onchange=e=>{ const v=e.target.value;
   if(v==='custom'){ S.name='Custom'; save(); renderHome(false); const i=$('inL'); i.focus(); i.select(); return; }
-  const [n,L,W]=v.split('|'); const pr=PRESETS.flatMap(([,l])=>l).find(q=>q[0]===n); Object.assign(S,{name:n,L:+L,W:+W,goal:pr?pr[3]:S.goal}); save(); setSizeErr(''); renderHome(); };
+  const [n,L,W]=v.split('|'); const pr=PRESETS.flatMap(([,l])=>l).find(q=>q[0]===n); Object.assign(S,{name:n,L:+L,W:+W,goal:pr?pr[3]:S.goal}); const mk=MARKS[n]||FULL_MARKS; Object.assign(S,{paW:mk[0],paD:mk[1],gaW:mk[2],gaD:mk[3],spot:mk[4]}); save(); setSizeErr(''); renderHome(); };
 // Accept "72", "72.5" or "72,5"; update live as you type so closing the keyboard any way still keeps the value
 const num = t => { const v=parseFloat(String(t).trim().replace(',','.')); return isFinite(v)?v:NaN; };
 function onSize(){
@@ -202,9 +232,11 @@ function onSize(){
   const match=PRESETS.flatMap(([,l])=>l).find(([,pl,pw])=>pl===L&&pw===W);
   Object.assign(S,{L,W,name: match?match[0]:'Custom'}); save(); renderHome(false);
 }
-function setSizeErr(msg){ const e=$('sizeErr'); e.textContent=msg; e.hidden=!msg; sizeOk=!msg; $('btnStart').disabled=!(arOk&&sizeOk); }
+function setSizeErr(msg){ const e=$('sizeErr'); e.textContent=msg; e.hidden=!msg; sizeOk=!msg; $('btnStart').disabled=$('btnCheck').disabled=!(arOk&&sizeOk); }
 ['inL','inW'].forEach(id=>{ $(id).addEventListener('input',onSize); $(id).addEventListener('change',onSize);
   $(id).addEventListener('keydown',e=>{ if(e.key==='Enter') e.target.blur(); }); });
+[['inPaW','paW'],['inPaD','paD'],['inGaW','gaW'],['inGaD','gaD'],['inSpot','spot']].forEach(([id,k])=>$(id).addEventListener('input',e=>{ const v=num(e.target.value||'0'); if(v>=0&&v<=60){ S[k]=v; save(); } }));
+$('selTol').onchange=e=>{ S.tol=+e.target.value; save(); };
 function extraInfo(){ $('extraInfo').textContent=`Goals: 4 posts, ${S.goal} m wide. Centre line: 3 cones. Boundary: ${boundaryPts().length} cones.`; }
 $('inGoal').addEventListener('input',e=>{ const v=num(e.target.value); if(v>=1&&v<=S.W-1){ S.goal=v; save(); extraInfo(); } });
 $('selSpace').onchange=e=>{ S.space=+e.target.value; save(); extraInfo(); };
@@ -228,7 +260,7 @@ renderHome();
   let ok=false; try{ ok=await navigator.xr.isSessionSupported('immersive-ar'); }catch(e){}
   if(!ok){ sup.textContent='AR is not available on this phone. Install “Google Play Services for AR” from the Play Store and use Chrome.'; return; }
   sup.className='note'; sup.style.borderColor='var(--good)'; sup.textContent='AR is ready. You’ll need 4 cones, and a tape measure for the final check.';
-  arOk=true; $('btnStart').disabled=!sizeOk;
+  arOk=true; $('btnStart').disabled=$('btnCheck').disabled=!sizeOk;
 })();
 
 /* ---------------- AR scene ---------------- */
@@ -332,7 +364,7 @@ function cornerWorld(k){
   return new THREE.Vector3(ST.A.x+v.x, ST.floorY, ST.A.z+v.z);
 }
 
-async function startAR(){
+async function startAR(mode='mark'){
   if(document.activeElement) document.activeElement.blur(); onSize(); if(!sizeOk) return;
   if(!renderer) initThree();
   const overlay=$('ar');
@@ -346,13 +378,16 @@ async function startAR(){
   refSpace=renderer.xr.getReferenceSpace();
   const viewer=await session.requestReferenceSpace('viewer');
   hitSource=await session.requestHitTestSource({space:viewer});
-  Object.assign(ST,{stage:'A', A:null, floorY:null, u:null, side:'left', closure:null, seq:null, placed:new Set(), done:{}});
+  Object.assign(ST,{mode, stage: mode==='verify'?'vA':'A', A:null, floorY:null, u:null, side:'left', closure:null, seq:null, placed:new Set(), done:{}, vc:{}, vres:[], vdone:{}, report:null, vseq:null});
+  if(vGroup){ scene.remove(vGroup); vGroup=null; } $('report').hidden=true; $('verify').hidden=true;
+  $('mGoals').hidden=$('mCentre').hidden=$('mBound').hidden=false; $('mFinish').textContent='Check cone A and finish'; $('menu').querySelectorAll('.vbtn').forEach(b=>b.remove()); $('btnSkip').textContent='Skip this cone';
   if(pitchGroup){ scene.remove(pitchGroup); pitchGroup=null; }
   renderer.setAnimationLoop(onFrame); updateUI();
 }
 function onEnd(){
   renderer.setAnimationLoop(null); session=null; hitSource=null;
   $('ar').hidden=true; $('home').hidden=false; document.querySelector('header').hidden=false;
+  if(ST.mode==='verify'){ showReport(); return; }
   if(ST.stage==='done'||ST.stage==='back'){ $('verify').hidden=false; $('closure').textContent = ST.closure!=null ? `When you walked back to A, the app was ${fmt(ST.closure,2)} m out from where you set it. That shows how much the tracking drifted.` : ''; $('verify').scrollIntoView(); }
 }
 
@@ -371,6 +406,7 @@ function onFrame(t, frame){
   } else if(f.y<-0.005){ const k=(ST.floorY-p.y)/f.y; if(k>0&&k<300) ST.aim=new THREE.Vector3(p.x+f.x*k, ST.floorY, p.z+f.z*k); }
   reticle.visible = !!ST.aim && (ST.stage==='A'||ST.stage==='dir'); if(ST.aim) reticle.position.copy(ST.aim);
   if(ST.floorY!=null) ST.user=new THREE.Vector3(p.x, ST.floorY, p.z);
+  if(ST.mode==='verify'){ verifyFrame(); renderer.render(scene,camera); return; }
 
   if(ST.stage==='dir' && ST.aim){ // live preview of the whole pitch as you point
     const d=new THREE.Vector3(ST.aim.x-ST.A.x,0,ST.aim.z-ST.A.z);
@@ -397,11 +433,12 @@ function onFrame(t, frame){
 }
 
 function updateUI(){
+  if(ST.mode==='verify') return updateUIVerify();
   const s=ST.stage, step=$('arStep'), say=$('arSay'), main=$('btnMain'); main.className='go';
   $('btnFlip').hidden = !(s==='dir'||s==='B');
   $('btnBackStep').hidden = s==='A';
   $('btnSkip').hidden = s!=='seq';
-  $('menu').hidden = s!=='menu'; main.hidden = s==='menu';
+  $('menu').hidden = s!=='menu'; main.hidden = s==='menu'; $('mini').hidden=false;
   if(s==='menu'){ step.textContent='Corners done'; say.textContent='What next? Pick one and follow the yellow line to each cone.';
     const item=(el,key,title,sub)=>{ el.className=ST.done[key]?'done':''; el.innerHTML=`<span>${ST.done[key]?'✓ ':''}${title}</span><small>${sub}</small>`; };
     item($('mGoals'),'goals','Goals',`4 posts · ${S.goal} m wide`);
@@ -415,6 +452,7 @@ function updateUI(){
   if(s==='back'){ step.textContent='Check'; say.textContent='Walk back to cone A. If the ring sits on the cone, the tracking held. Then check the diagonals with a tape.'; main.textContent='Finish'; main.className='go next'; }
 }
 $('btnMain').onclick=()=>{
+  if(ST.mode==='verify') return verifyMain();
   const s=ST.stage;
   if(s==='A'){ if(!ST.aim) return; ST.A=ST.aim.clone(); ST.floorY=ST.aim.y; ST.stage='dir'; }
   else if(s==='dir'){ if(!ST.u) return; ST.stage='B'; }
@@ -426,16 +464,181 @@ $('btnMain').onclick=()=>{
   ST.wasOn=false; updateUI();
 };
 function seqNext(){ const q=ST.seq; q.i++; ST.wasOn=false; if(q.i>=q.pts.length){ ST.done[q.key]=true; ST.stage='menu'; } updateUI(); }
-$('btnSkip').onclick=seqNext;
+$('btnSkip').onclick=()=>{ if(ST.mode==='verify') return recordCheck(null); seqNext(); };
 $('mGoals').onclick=()=>startSeq('goals'); $('mCentre').onclick=()=>startSeq('centre'); $('mBound').onclick=()=>startSeq('boundary');
-$('mFinish').onclick=()=>{ ST.stage='back'; ST.wasOn=false; updateUI(); };
-$('btnBackStep').onclick=()=>{ if(ST.stage==='seq'){ const q=ST.seq; if(q.i>0){ q.i--; ST.placed.delete(q.pts[q.i].id); } else ST.stage='menu'; updateUI(); return; }
+$('mFinish').onclick=()=>{ if(ST.mode==='verify'){ session.end(); return; } ST.stage='back'; ST.wasOn=false; updateUI(); };
+$('btnBackStep').onclick=()=>{
+  if(ST.mode==='verify'){ const s=ST.stage;
+    if(s==='vSeq'){ const q=ST.vseq; if(q.i>0) q.i--; else ST.stage='vMenu'; }
+    else if(s==='vMenu'||VSTAGES.includes(s)){ const k = s==='vMenu'?'D':VSTAGES[VSTAGES.indexOf(s)-1][1]; delete ST.vc[k];
+      // rebuild the drawn outline from the corners that remain
+      const keep={...ST.vc}; vReset(); vGroup.position.y=ST.floorY; let prev=null; ['A','B','C','D'].forEach(c=>{ if(!keep[c]) return; vPin(keep[c].clone().setY(0),0xff7b36,c); if(prev) vLine(keep[prev].clone().setY(0),keep[c].clone().setY(0),0xffffff); prev=c; });
+      ST.stage='v'+k; if(k==='A'){ ST.floorY=null; } }
+    updateUI(); return; }
+  if(ST.stage==='seq'){ const q=ST.seq; if(q.i>0){ q.i--; ST.placed.delete(q.pts[q.i].id); } else ST.stage='menu'; updateUI(); return; }
   const i=ORDER.indexOf(ST.stage); if(i<=0) return; ST.stage=ORDER[i-1];
   if(ST.stage==='A'){ ST.A=null; ST.floorY=null; ST.u=null; if(pitchGroup){ scene.remove(pitchGroup); pitchGroup=null; } }
   updateUI(); };
 $('btnFlip').onclick=()=>{ ST.side = ST.side==='left'?'right':'left'; buildPitch(); };
 $('btnExit').onclick=()=>{ if(session) session.end(); };
-$('btnStart').onclick=startAR;
+$('btnStart').onclick=()=>startAR('mark'); $('btnCheck').onclick=()=>startAR('verify');
+
+/* ================= VERIFY AN EXISTING FIELD ================= */
+// Mark the four painted corners, then check every other marking against where it should be.
+let vGroup=null;
+const VSTAGES=['vA','vB','vC','vD'];
+const mid=(a,b)=>new THREE.Vector3((a.x+b.x)/2, ST.floorY, (a.z+b.z)/2);
+function hdist(a,b){ return Math.hypot(a.x-b.x, a.z-b.z); }
+function angleAt(o,p,q){ const a=new THREE.Vector3(p.x-o.x,0,p.z-o.z).normalize(), b=new THREE.Vector3(q.x-o.x,0,q.z-o.z).normalize(); return Math.acos(Math.max(-1,Math.min(1,a.dot(b))))*180/Math.PI; }
+function endFrame(end){ // end 1 = A–B goal line, end 2 = D–C goal line
+  const {A,B,C,D}=ST.vc, m= end===1?mid(A,B):mid(D,C), from= end===1?A:D, to= end===1?B:C, other= end===1?mid(C,D):mid(A,B);
+  const e=new THREE.Vector3(to.x-from.x,0,to.z-from.z).normalize(); let n=new THREE.Vector3(-e.z,0,e.x);
+  if(n.dot(new THREE.Vector3(other.x-m.x,0,other.z-m.z))<0) n.negate();
+  return {m,e,n};
+}
+const at=(f,a,dep)=>new THREE.Vector3(f.m.x+f.e.x*a+f.n.x*dep, ST.floorY, f.m.z+f.e.z*a+f.n.z*dep);
+function cornerReport(){
+  const {A,B,C,D}=ST.vc, r={};
+  r.sides=[['A–B','goal line',hdist(A,B),S.W],['B–C','touchline',hdist(B,C),S.L],['C–D','goal line',hdist(C,D),S.W],['D–A','touchline',hdist(D,A),S.L]];
+  r.angles=[['A',angleAt(A,B,D)],['B',angleAt(B,A,C)],['C',angleAt(C,B,D)],['D',angleAt(D,C,A)]];
+  r.diag=[hdist(A,C),hdist(B,D)];
+  return r;
+}
+// Pass marks follow the "pass if within" setting: a side may be out by twice that, and an angle by whatever
+// moves the far end of the touchline by twice that (e.g. ±30 cm on a 100 m pitch → ±0.34°).
+const okLen=(m,e)=>Math.abs(m-e)<=Math.max(0.3,2*S.tol), angTol=()=>Math.max(0.15, Math.atan(2*S.tol/S.L)*180/Math.PI), okAng=a=>Math.abs(a-90)<=angTol();
+function checkPts(key){
+  const g=S.goal, f1=endFrame(1), f2=endFrame(2), out=[];
+  const ends=[[f1,'A–B',['A','B']],[f2,'D–C',['D','C']]];
+  if(key==='goals') ends.forEach(([f,nm,[s1,s2]])=>{ out.push({label:`${nm} goal, post nearest ${s1}`,f,a:-g/2,dep:0}); out.push({label:`${nm} goal, post nearest ${s2}`,f,a:g/2,dep:0}); });
+  if(key==='spots') ends.forEach(([f,nm])=>out.push({label:`${nm} end penalty spot`,f,a:0,dep:S.spot}));
+  const box=(w,d,name)=>ends.forEach(([f,nm,[s1,s2]])=>{ out.push({label:`${nm} ${name}, goal-line corner (${s1} side)`,f,a:-w/2,dep:0},{label:`${nm} ${name}, front corner (${s1} side)`,f,a:-w/2,dep:d},{label:`${nm} ${name}, front corner (${s2} side)`,f,a:w/2,dep:d},{label:`${nm} ${name}, goal-line corner (${s2} side)`,f,a:w/2,dep:0}); });
+  if(key==='pa') box(S.paW,S.paD,'penalty area');
+  if(key==='ga') box(S.gaW,S.gaD,'goal area');
+  if(key==='centre'){ const {A,B,C,D}=ST.vc, h1=mid(A,D), h2=mid(B,C), cs=mid(h1,h2);
+    [[h1,'halfway line at the A–D touchline'],[cs,'centre spot'],[h2,'halfway line at the B–C touchline']].forEach(([p,l])=>out.push({label:l,f:f1,pos:p})); }
+  out.forEach(q=>{ if(!q.pos) q.pos=at(q.f,q.a,q.dep); });
+  const me=ST.user; if(me && out.length>1 && hdist(me,out[out.length-1].pos)<hdist(me,out[0].pos)) out.reverse();
+  return out;
+}
+const CHECKS=[['goals','Goals',()=>`4 posts · ${S.goal} m wide`, ()=>S.goal>0],['spots','Penalty spots',()=>`${S.spot} m from goal line`, ()=>S.spot>0],
+  ['pa','Penalty areas',()=>`${S.paW} × ${S.paD} m`, ()=>S.paW>0&&S.paD>0],['ga','Goal areas',()=>`${S.gaW} × ${S.gaD} m`, ()=>S.gaW>0&&S.gaD>0],['centre','Centre line',()=>'halfway ends + centre spot', ()=>true]];
+
+function vLine(a,b,color){ const m=flat(a.x,a.z,b.x,b.z,0.1,new THREE.MeshBasicMaterial({color, transparent:true, opacity:.9, depthTest:false})); m.renderOrder=9; vGroup.add(m); }
+function vPin(p,color,txt){ const g=new THREE.Group(); g.position.set(p.x,0,p.z);
+  const post=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,1.2,10), new THREE.MeshBasicMaterial({color})); post.position.y=0.6; g.add(post);
+  if(txt){ const l=label(txt); l.scale.set(0.6,0.6,1); l.position.y=1.55; g.add(l); } vGroup.add(g); return g; }
+function vReset(){ if(vGroup) scene.remove(vGroup); vGroup=new THREE.Group(); scene.add(vGroup); }
+
+function verifyMain(){
+  const s=ST.stage;
+  if(VSTAGES.includes(s)){
+    if(!ST.aim) return; const k=s[1], p=ST.aim.clone();
+    if(s==='vA'){ ST.floorY=p.y; vReset(); vGroup.position.y=ST.floorY; }
+    p.y=ST.floorY; ST.vc[k]=p; vPin(p.clone().setY(0),0xff7b36,k);
+    const prev={B:'A',C:'B',D:'C'}[k]; if(prev) vLine(ST.vc[prev].clone().setY(0),p.clone().setY(0),0xffffff);
+    if(k==='D'){
+      // make A–B a goal line (the shorter side) whichever way round you walked
+      const o=ST.vc; if(hdist(o.A,o.B)>hdist(o.B,o.C)){ ST.vc={A:o.B,B:o.C,C:o.D,D:o.A}; ST.relabelled=true; } else ST.relabelled=false;
+      vReset(); vGroup.position.y=ST.floorY; const ks=['A','B','C','D']; ks.forEach((c,i)=>{ vPin(ST.vc[c].clone().setY(0),0xff7b36,c); vLine(ST.vc[c].clone().setY(0),ST.vc[ks[(i+1)%4]].clone().setY(0),0xffffff); });
+      ST.report=cornerReport(); ST.stage='vMenu'; }
+    else ST.stage=VSTAGES[VSTAGES.indexOf(s)+1];
+  } else if(s==='vSeq'){ recordCheck(ST.aim?ST.aim.clone():null); return; }
+  updateUI();
+}
+function recordCheck(actual){
+  const q=ST.vseq, t=q.pts[q.i]; let res={key:q.key, label:t.label, missing:!actual};
+  if(actual){ const d=new THREE.Vector3(actual.x-t.pos.x,0,actual.z-t.pos.z); res.dist=d.length(); res.along=d.dot(t.f.e); res.dep=d.dot(t.f.n);
+    vPin(new THREE.Vector3(actual.x,0,actual.z), res.dist<=S.tol?0x3fbf74:0xef6a5d); }
+  ST.vres=ST.vres.filter(r=>r.label!==t.label); ST.vres.push(res);
+  q.i++; if(q.i>=q.pts.length){ ST.vdone[q.key]=true; ST.stage='vMenu'; if(q.marker){ vGroup.remove(q.marker); q.marker=null; } } updateUI();
+}
+function startCheck(key){ ST.vseq={key, pts:checkPts(key), i:0}; ST.stage='vSeq'; updateUI(); }
+function offsetText(r){
+  if(r.missing) return 'not marked';
+  const along = Math.abs(r.along)<0.05?'':`${fmt(Math.abs(r.along)*100,0)} cm ${r.along>0?'towards the B/C side':'towards the A/D side'}`;
+  const dep = Math.abs(r.dep)<0.05?'':`${fmt(Math.abs(r.dep)*100,0)} cm ${r.dep>0?(r.key==='centre'?'towards the C–D end':'into the pitch'):(r.key==='centre'?'towards the A–B end':'out of the pitch')}`;
+  return [along,dep].filter(Boolean).join(', ')||'spot on';
+}
+
+function toastAR(m){ const el=$('arSay'); setTimeout(()=>{ if(ST.stage==='vMenu') el.insertAdjacentHTML('afterbegin',`<i>${m}.</i><br>`); },0); ST.relabelled=false; }
+function updateUIVerify(){
+  const s=ST.stage, step=$('arStep'), say=$('arSay'), main=$('btnMain'); main.className='go'; main.hidden=false;
+  $('btnFlip').hidden=true; $('btnBackStep').hidden= s==='vA'; $('btnSkip').hidden= s!=='vSeq'; $('btnSkip').textContent='Not there · skip';
+  $('menu').hidden = s!=='vMenu'; if(s==='vMenu') main.hidden=true; $('mini').hidden = s==='vMenu';
+  if(VSTAGES.includes(s)){ const k=s[1];
+    step.textContent=`Check · corner ${k}`;
+    say.textContent = s==='vA' ? 'Stand at any corner of the field. Aim the dot exactly where the two lines meet (outside edges) and tap Mark.'
+      : `Walk along the line to the next corner. Stand close to it, aim the dot where the lines meet and tap Mark corner ${k}.`;
+    main.textContent=`Mark corner ${k}`; }
+  if(s==='vMenu'){ const r=ST.report;
+    const bad=r.angles.filter(([,a])=>!okAng(a)).length + r.sides.filter(([, ,m,e])=>!okLen(m,e)).length + (Math.abs(r.diag[0]-r.diag[1])>0.3?1:0);
+    step.textContent = bad? `Corners · ${bad} problem${bad>1?'s':''}` : 'Corners · all good';
+    if(ST.relabelled) toastAR('Corners relabelled so A–B is a goal line');
+    say.innerHTML = 'Angles: '+r.angles.map(([k,a])=>`${k} <b style="color:${okAng(a)?'#5cf09a':'#ff8a7a'}">${fmt(a,1)}°</b>`).join(' · ')+
+      `<br>Diagonals: ${fmt(r.diag[0],2)} / ${fmt(r.diag[1],2)} m · Sides: `+r.sides.map(([n, ,m,e])=>`<span style="color:${okLen(m,e)?'#5cf09a':'#ff8a7a'}">${fmt(m,1)}</span>`).join(' / ')+' m';
+    const btns=[$('mGoals'),$('mCentre'),$('mBound')], list=CHECKS.filter(c=>c[3]());
+    // reuse the three menu buttons plus extra ones created on demand
+    let box=$('menu'); box.querySelectorAll('.vbtn').forEach(b=>b.remove()); btns.forEach(b=>b.hidden=true);
+    list.forEach(([key,title,sub])=>{ const b=document.createElement('button'); b.className='vbtn'+(ST.vdone[key]?' done':''); b.innerHTML=`<span>${ST.vdone[key]?'✓ ':''}${title}</span><small>${sub()}</small>`; b.onclick=()=>startCheck(key); box.insertBefore(b,$('mFinish')); });
+    $('mFinish').textContent='Finish and show the report'; }
+  if(s==='vSeq'){ const q=ST.vseq, t=q.pts[q.i];
+    step.textContent=`${CHECKS.find(c=>c[0]===q.key)[1]} · ${q.i+1} of ${q.pts.length}`;
+    say.textContent=`Follow the line to the ring: that's where the ${t.label} should be. Aim the dot at the real mark and tap Mark.`;
+    main.textContent='Mark the real position'; main.className='go next';
+    if(q.marker) vGroup.remove(q.marker); q.marker=vPin(new THREE.Vector3(t.pos.x,0,t.pos.z),0xffd34d,''); }
+}
+function verifyFrame(){
+  const s=ST.stage; reticle.visible=!!ST.aim && (VSTAGES.includes(s)||s==='vSeq');
+  guide.visible=false; ring.visible=false; let dist='', dir='', on=false;
+  if(VSTAGES.includes(s) && s!=='vA' && ST.aim){ const prev=ST.vc[{vB:'A',vC:'B',vD:'C'}[s]], exp={vB:S.W,vC:S.L,vD:S.W}[s], m=hdist(prev,ST.aim);
+    dist=`${fmt(m,2)} m`; dir=`from corner ${{vB:'A',vC:'B',vD:'C'}[s]} (should be ${exp} m)`; }
+  if(s==='vSeq' && ST.user){ const t=ST.vseq.pts[ST.vseq.i], T=t.pos, dx=T.x-ST.user.x, dz=T.z-ST.user.z, dd=Math.hypot(dx,dz);
+    guide.visible=dd>0.4; guide.position.set(ST.user.x,ST.floorY+0.03,ST.user.z); guide.rotation.y=Math.atan2(-dz,dx); guide.scale.x=Math.max(dd-0.34,0.01);
+    ring.visible=true; ring.position.set(T.x,ST.floorY+0.03,T.z);
+    if(dd>3){ const ang=Math.atan2(ST.fwd.x*dz-ST.fwd.z*dx, ST.fwd.x*dx+ST.fwd.z*dz)*180/Math.PI; dist=`${fmt(dd,dd<10?1:0)} m`; dir=Math.abs(ang)<10?'Straight ahead ▲':ang>0?`Turn right ${fmt(Math.abs(ang),0)}° ▶`:`◀ Turn left ${fmt(Math.abs(ang),0)}°`; }
+    else if(ST.aim){ const off=hdist(ST.aim,T); on=off<=S.tol; dist=`${fmt(off*100,0)} cm`; dir= on?'Dot is within tolerance of where it should be':'between the dot and where it should be'; ring.material.color.set(on?0x5cf09a:0xffd34d); }
+  }
+  $('arDist').textContent=dist; $('arDir').textContent=dir; $('arRead').classList.toggle('on',on);
+  $('btnMain').disabled = (VSTAGES.includes(s)||s==='vSeq') && !ST.aim;
+  drawMiniVerify();
+}
+function drawMiniVerify(){
+  const c=$('mini'), g=c.getContext('2d'); g.clearRect(0,0,264,264);
+  const pts=Object.values(ST.vc); if(!pts.length) return;
+  const A=ST.vc.A, B=ST.vc.B, e=B?new THREE.Vector3(B.x-A.x,0,B.z-A.z).normalize():new THREE.Vector3(1,0,0);
+  let n=new THREE.Vector3(-e.z,0,e.x); if(ST.vc.D && n.dot(new THREE.Vector3(ST.vc.D.x-A.x,0,ST.vc.D.z-A.z))<0) n.negate();
+  const loc=p=>({x:(p.x-A.x)*e.x+(p.z-A.z)*e.z, y:(p.x-A.x)*n.x+(p.z-A.z)*n.z});
+  const all=pts.map(loc); if(ST.user) all.push(loc(ST.user));
+  const xs=all.map(p=>p.x), ys=all.map(p=>p.y), x0=Math.min(...xs,0), x1=Math.max(...xs,S.W*0.3), y0=Math.min(...ys,0), y1=Math.max(...ys,S.L*0.3);
+  const sc=Math.min(220/(x1-x0||1),220/(y1-y0||1)), P=p=>{ const q=loc(p); return [22+(q.x-x0)*sc, 242-(q.y-y0)*sc]; };
+  const order=['A','B','C','D'].filter(k=>ST.vc[k]);
+  g.strokeStyle='#fff'; g.lineWidth=3; g.beginPath(); order.forEach((k,i)=>{ const [x,y]=P(ST.vc[k]); i?g.lineTo(x,y):g.moveTo(x,y); }); if(order.length===4) g.closePath(); g.stroke();
+  g.font='bold 22px Arial'; g.textAlign='center'; g.textBaseline='middle';
+  order.forEach(k=>{ const [x,y]=P(ST.vc[k]); g.fillStyle='#ff7b36'; g.beginPath(); g.arc(x,y,8,0,7); g.fill(); g.fillStyle='#fff'; g.fillText(k,x,y+(y<132?-20:20)); });
+  ST.vres.forEach(r=>{ /* results are drawn in 3D; the map stays simple */ });
+  if(ST.stage==='vSeq'){ const [x,y]=P(ST.vseq.pts[ST.vseq.i].pos); g.fillStyle='#ffd34d'; g.beginPath(); g.arc(x,y,9,0,7); g.fill(); }
+  if(ST.user){ const [x,y]=P(ST.user); g.fillStyle='#4aa3ff'; g.beginPath(); g.arc(Math.max(6,Math.min(258,x)),Math.max(6,Math.min(258,y)),8,0,7); g.fill(); }
+}
+function showReport(){
+  const r=ST.report, card=$('report'); if(!r){ card.hidden=true; return; }
+  const row=(a,b,ok)=>`<tr><td>${a}</td><td class="n ${ok==null?'':ok?'ok-t':'bad-t'}">${b}</td><td>${ok==null?'':ok?'✓':'✗'}</td></tr>`;
+  let h=`<tr><th colspan="3">Corners</th></tr>`+r.angles.map(([k,a])=>row(`Angle at ${k}`,`${fmt(a,2)}°`,okAng(a))).join('')+
+    r.sides.map(([n,t,m,e])=>row(`${n} (${t})`,`${fmt(m,2)} m (should be ${e})`,okLen(m,e))).join('')+
+    row('Diagonals A–C / B–D',`${fmt(r.diag[0],2)} / ${fmt(r.diag[1],2)} m`,Math.abs(r.diag[0]-r.diag[1])<=0.3);
+  CHECKS.forEach(([key,title])=>{ const rs=ST.vres.filter(x=>x.key===key); if(!rs.length) return;
+    h+=`<tr><th colspan="3">${title}</th></tr>`+rs.map(x=>row(x.label, x.missing?'not marked':`${fmt(x.dist*100,0)} cm off: ${offsetText(x)}`, x.missing?false:x.dist<=S.tol)).join(''); });
+  h+=`<tr><td colspan="3" class="muted">Pass marks: marks ±${fmt(S.tol*100,0)} cm, sides ±${fmt(Math.max(0.3,2*S.tol)*100,0)} cm, angles ±${fmt(angTol(),2)}°.</td></tr>`;
+  $('reportTable').innerHTML=h; card.hidden=false;
+  const badSides=r.sides.filter(([, ,m,e])=>!okLen(m,e)), badAng=r.angles.filter(([,a])=>!okAng(a)), dd=r.diag[0]-r.diag[1];
+  let fix='';
+  if(badSides.length) fix='Fix the side lengths first: '+badSides.map(([n,t,m,e])=>`${n} is ${fmt(Math.abs(m-e)*100,0)} cm ${m>e?'too long':'too short'}`).join(', ')+'. One of the corners at the end of that line is out. Tape it, move that corner, then check again.';
+  else if(badAng.length) fix=`The sides are right but the corners aren't square (diagonals differ by ${fmt(Math.abs(dd)*100,0)} cm). Keep A and B. Move C and D each about ${fmt(Math.abs(r.diag[0]**2-r.diag[1]**2)/(4*hdist(ST.vc.A,ST.vc.B))*100,0)} cm sideways, parallel to the goal line, in the direction from ${dd>0?'B towards A':'A towards B'}. Then check again.`;
+  $('reportFix').textContent=fix;
+  card.scrollIntoView();
+}
+$('btnCopyReport').onclick=()=>{ const txt=[...$('reportTable').querySelectorAll('tr')].map(tr=>[...tr.children].map(c=>c.textContent).join('  ')).join('\n');
+  (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>$('btnCopyReport').textContent='Copied').catch(()=>{}); };
 
 /* ---------------- Mini-map (true proportion) ---------------- */
 function drawMini(){
