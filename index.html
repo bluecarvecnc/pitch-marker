@@ -63,6 +63,11 @@ ol.steps{margin:0;padding-left:20px;display:grid;gap:6px}
 #ar .row button{background:rgba(255,255,255,.18);border:0;color:#fff;backdrop-filter:blur(6px)}
 #ar .row button.go{background:var(--cone);flex:1}
 #ar .row button.go.next{background:#1f8a4a}
+#ar .menu{display:grid;gap:8px}
+#ar .menu button{background:rgba(255,255,255,.16);border:0;color:#fff;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:14px 16px;backdrop-filter:blur(6px)}
+#ar .menu button small{font-weight:500;opacity:.8}
+#ar .menu button.done{background:rgba(31,138,74,.55)}
+#ar .menu button.fin{background:var(--cone);justify-content:center}
 #mini{width:132px;height:auto;background:rgba(0,0,0,.45);border-radius:8px;display:block}
 </style>
 </head>
@@ -83,12 +88,23 @@ ol.steps{margin:0;padding-left:20px;display:grid;gap:6px}
   </section>
 
   <section class="card">
+    <h2>After the corners</h2>
+    <p class="small muted">Once A, B, C and D are down, the app can guide you to the goals, the centre line and cones along the boundary.</p>
+    <div class="grid2">
+      <label class="f">Goal width (m)<input type="text" id="inGoal" inputmode="decimal" autocomplete="off" enterkeyhint="done"></label>
+      <label class="f">Boundary cone spacing<select id="selSpace"><option value="5">Every 5 m</option><option value="10">Every 10 m</option><option value="15">Every 15 m</option><option value="20">Every 20 m</option></select></label>
+    </div>
+    <p class="small muted" id="extraInfo"></p>
+  </section>
+
+  <section class="card">
     <h2>How it works</h2>
     <ol class="steps">
       <li>Put down cone A. Aim the dot at it and tap <b>Set A</b>.</li>
       <li>Point the dot roughly where you want cone B. The whole pitch appears on the ground. Tap <b>Set direction</b>.</li>
       <li>Follow the yellow line on the ground to B. Put the cone in the ring.</li>
       <li>Repeat for C and D. Every corner is 90°.</li>
+      <li>Then pick <b>Goals</b>, <b>Centre line</b> or <b>Boundary cones</b>, and follow the line to each one.</li>
     </ol>
     <div class="note" id="support">Checking whether this phone supports AR…</div>
     <button class="go" id="btnStart" disabled>Start AR</button>
@@ -112,8 +128,15 @@ ol.steps{margin:0;padding-left:20px;display:grid;gap:6px}
       <canvas id="mini" width="264" height="264"></canvas>
       <div style="flex:1;display:grid;gap:10px">
         <button id="btnFlip" hidden>Pitch on the other side ⇄</button>
+        <button id="btnSkip" hidden>Skip this cone</button>
         <button id="btnBackStep">Back a step</button>
       </div>
+    </div>
+    <div class="menu" id="menu" hidden>
+      <button id="mGoals"></button>
+      <button id="mCentre"></button>
+      <button id="mBound"></button>
+      <button class="fin" id="mFinish">Check cone A and finish</button>
     </div>
     <div class="row">
       <button id="btnExit">Exit</button>
@@ -126,11 +149,11 @@ ol.steps{margin:0;padding-left:20px;display:grid;gap:6px}
 <script>
 "use strict";
 const PRESETS = [
-  ['Junior · MiniRoos', [['U6–U7 · 4v4',30,20],['U8–U9 · 7v7',45,30],['U10–U11 · 9v9',65,45]]],
-  ['Junior · 11v11', [['U12–U13 · 11v11',82,55],['U14 and older · 11v11',100,64]]],
-  ['Senior', [['Senior · standard',100,64],['Senior · international',105,68],['Senior · compact',95,60]]],
+  ['Junior · MiniRoos', [['U6–U7 · 4v4',30,20,3],['U8–U9 · 7v7',45,30,3.66],['U10–U11 · 9v9',65,45,5]]],
+  ['Junior · 11v11', [['U12–U13 · 11v11',82,55,7.32],['U14 and older · 11v11',100,64,7.32]]],
+  ['Senior', [['Senior · standard',100,64,7.32],['Senior · international',105,68,7.32],['Senior · compact',95,60,7.32]]],
 ];
-let S = {name:'Senior · standard', L:100, W:64};
+let S = {name:'Senior · standard', L:100, W:64, goal:7.32, space:10};
 try{ Object.assign(S, JSON.parse(localStorage.getItem('pitchMarker.v3'))||{}); }catch(e){}
 const save=()=>{ try{ localStorage.setItem('pitchMarker.v3', JSON.stringify(S)); }catch(e){} };
 const $=id=>document.getElementById(id);
@@ -144,6 +167,8 @@ function renderHome(fillInputs=true){
   if(fillInputs){ $('inL').value=S.L; $('inW').value=S.W; }
   $('btnStart').textContent=`Start AR · ${S.L} × ${S.W} m`;
   $('preview').innerHTML=pitchSvg(S.L,S.W);
+  if(fillInputs){ $('inGoal').value=S.goal; $('selSpace').value=String(S.space); }
+  extraInfo();
   const d=Math.hypot(S.L,S.W); $('tAC').textContent=`should be ${fmt(d,2)}`; $('tBD').textContent=`should be ${fmt(d,2)}`;
 }
 function pitchSvg(L,W){
@@ -164,7 +189,7 @@ function pitchSvg(L,W){
 let sizeOk=true, arOk=false;
 $('selPreset').onchange=e=>{ const v=e.target.value;
   if(v==='custom'){ S.name='Custom'; save(); renderHome(false); const i=$('inL'); i.focus(); i.select(); return; }
-  const [n,L,W]=v.split('|'); Object.assign(S,{name:n,L:+L,W:+W}); save(); setSizeErr(''); renderHome(); };
+  const [n,L,W]=v.split('|'); const pr=PRESETS.flatMap(([,l])=>l).find(q=>q[0]===n); Object.assign(S,{name:n,L:+L,W:+W,goal:pr?pr[3]:S.goal}); save(); setSizeErr(''); renderHome(); };
 // Accept "72", "72.5" or "72,5"; update live as you type so closing the keyboard any way still keeps the value
 const num = t => { const v=parseFloat(String(t).trim().replace(',','.')); return isFinite(v)?v:NaN; };
 function onSize(){
@@ -179,6 +204,9 @@ function onSize(){
 function setSizeErr(msg){ const e=$('sizeErr'); e.textContent=msg; e.hidden=!msg; sizeOk=!msg; $('btnStart').disabled=!(arOk&&sizeOk); }
 ['inL','inW'].forEach(id=>{ $(id).addEventListener('input',onSize); $(id).addEventListener('change',onSize);
   $(id).addEventListener('keydown',e=>{ if(e.key==='Enter') e.target.blur(); }); });
+function extraInfo(){ $('extraInfo').textContent=`Goals: 4 posts, ${S.goal} m wide. Centre line: 3 cones. Boundary: ${boundaryPts().length} cones.`; }
+$('inGoal').addEventListener('input',e=>{ const v=num(e.target.value); if(v>=1&&v<=S.W-1){ S.goal=v; save(); extraInfo(); } });
+$('selSpace').onchange=e=>{ S.space=+e.target.value; save(); extraInfo(); };
 ['mAC','mBD'].forEach(id=>$(id).addEventListener('input',verdict));
 function verdict(){
   const ac=+$('mAC').value, bd=+$('mBD').value, v=$('verdict');
@@ -205,8 +233,8 @@ renderHome();
 /* ---------------- AR scene ---------------- */
 let renderer, scene, camera, session=null, refSpace=null, hitSource=null;
 let reticle, pitchGroup=null, guide, ring, posts={};
-const ST = {stage:'A', A:null, floorY:null, u:null, side:'left', aim:null, user:null, fwd:null, closure:null, wasOn:false};
-const ORDER=['A','dir','B','C','D','back'];
+const ST = {placed:new Set(), done:{}, seq:null, stage:'A', A:null, floorY:null, u:null, side:'left', aim:null, user:null, fwd:null, closure:null, wasOn:false};
+const ORDER=['A','dir','B','C','D','menu','back'];
 
 function initThree(){
   renderer=new THREE.WebGLRenderer({antialias:true, alpha:true});
@@ -236,7 +264,7 @@ function flat(x1,z1,x2,z2,w,mat){
 function label(text){
   const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d');
   g.fillStyle='rgba(0,0,0,.55)'; g.beginPath(); g.arc(64,64,60,0,7); g.fill();
-  g.fillStyle='#fff'; g.font='bold 84px Arial'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,64,68);
+  g.fillStyle='#fff'; g.font=`bold ${text.length>2?48:text.length>1?64:84}px Arial`; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,64,68);
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c), depthTest:false})); s.renderOrder=12; s.scale.set(0.9,0.9,1); return s;
 }
 // Pitch drawn in its own frame: x along A→B (goal line, 0..W), z towards the pitch (0..L, sign set by side)
@@ -252,11 +280,51 @@ function buildPitch(){
     const g=new THREE.Group(); g.position.set(x,0,z);
     const post=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2,12), new THREE.MeshBasicMaterial({color:0xff7b36}));
     post.position.y=1; g.add(post); const l=label(k); l.position.y=2.5; g.add(l);
-    g.userData.post=post; posts[k]=g; pitchGroup.add(g);
+    g.userData.post=post; g.userData.base=1; posts[k]=g; pitchGroup.add(g);
   });
   scene.add(pitchGroup); placePitch();
 }
 function placePitch(){ if(!pitchGroup||!ST.A||!ST.u) return; pitchGroup.position.set(ST.A.x, ST.floorY, ST.A.z); pitchGroup.rotation.y=Math.atan2(-ST.u.z, ST.u.x); }
+/* ---- marks in pitch coordinates: x along A→B (0..W), d into the pitch (0..L) ---- */
+const CORNERS={A:[0,0],B:[1,0],C:[1,1],D:[0,1]};
+function cornerPt(k){ const [a,b]=CORNERS[k]; return {id:k, label:`cone ${k}`, x:a*S.W, d:b*S.L}; }
+function goalPts(){ const W=S.W, L=S.L, g=S.goal; return [
+  {id:'G1L',tag:'G',label:'goal post 1',x:W/2-g/2,d:0},{id:'G1R',tag:'G',label:'goal post 2',x:W/2+g/2,d:0},
+  {id:'G2R',tag:'G',label:'goal post 3',x:W/2+g/2,d:L},{id:'G2L',tag:'G',label:'goal post 4',x:W/2-g/2,d:L}]; }
+function centrePts(){ const W=S.W, L=S.L; return [
+  {id:'H1',tag:'H',label:'halfway cone (touchline)',x:0,d:L/2},{id:'CS',tag:'•',label:'centre spot',x:W/2,d:L/2},{id:'H2',tag:'H',label:'halfway cone (touchline)',x:W,d:L/2}]; }
+function boundaryPts(){
+  // cones around the outside, walking A→B→C→D→A, leaving out the corners
+  const W=S.W, L=S.L, sp=S.space, out=[];
+  const side=(len,fn)=>{ for(let t=sp;t<len-0.99;t+=sp) out.push(fn(t)); };
+  side(W,t=>({x:t,d:0})); side(L,t=>({x:W,d:t})); side(W,t=>({x:W-t,d:L})); side(L,t=>({x:0,d:L-t}));
+  return out.map((p,i)=>({id:'P'+i, tag:String(i+1), label:`boundary cone ${i+1} of ${out.length}`, ...p}));
+}
+function userLocal(){ if(!ST.user||!ST.A||!ST.u) return null; const rel=new THREE.Vector3(ST.user.x-ST.A.x,0,ST.user.z-ST.A.z), v=ST.side==='right'?new THREE.Vector3(-ST.u.z,0,ST.u.x):new THREE.Vector3(ST.u.z,0,-ST.u.x); return {x:rel.dot(ST.u), d:rel.dot(v)}; }
+function startSeq(key){
+  let pts = key==='goals'?goalPts(): key==='centre'?centrePts(): boundaryPts();
+  const me=userLocal()||{x:0,d:0}, dist=p=>Math.hypot(p.x-me.x,p.d-me.d);
+  if(key==='boundary'){ let k=0; pts.forEach((p,i)=>{ if(dist(p)<dist(pts[k])) k=i; }); pts=pts.slice(k).concat(pts.slice(0,k)); }
+  else if(dist(pts[pts.length-1])<dist(pts[0])) pts=pts.slice().reverse();
+  // number the cones in the order you will walk them
+  if(key==='boundary') pts=pts.map((q,i)=>({...q, tag:String(i+1), label:`boundary cone ${i+1} of ${pts.length}`}));
+  if(key==='goals'){ const seen={}; pts=pts.map(q=>{ const end=q.d===0?'A–B':'C–D'; seen[end]=(seen[end]||0)+1; return {...q, label:`${end} goal, post ${seen[end]}`}; }); }
+  ST.seq={key, pts, i:0}; addMarkers(pts); ST.stage='seq'; ST.wasOn=false; updateUI();
+}
+function addMarkers(pts){
+  const s=ST.side==='right'?1:-1;
+  pts.forEach(p=>{ if(posts[p.id]) return; const g=new THREE.Group(); g.position.set(p.x,0,s*p.d);
+    const post=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,1.2,10), new THREE.MeshBasicMaterial({color:0x8fd0ff})); post.position.y=0.6; g.add(post);
+    const l=label(p.tag); l.scale.set(0.6,0.6,1); l.position.y=1.55; g.add(l); g.userData.post=post; g.userData.base=0.6; posts[p.id]=g; pitchGroup.add(g); });
+}
+function currentTarget(){
+  const s=ST.stage; if(['B','C','D'].includes(s)) return cornerPt(s); if(s==='back') return cornerPt('A');
+  if(s==='seq') return ST.seq.pts[ST.seq.i]; return null;
+}
+function localWorld(x,d){
+  const s=ST.side==='right'?1:-1, v=new THREE.Vector3(x,0,s*d); v.applyAxisAngle(new THREE.Vector3(0,1,0), Math.atan2(-ST.u.z, ST.u.x));
+  return new THREE.Vector3(ST.A.x+v.x, ST.floorY, ST.A.z+v.z);
+}
 function cornerWorld(k){
   const W=S.W, L=S.L, s=ST.side==='right'?1:-1, loc={A:[0,0],B:[W,0],C:[W,s*L],D:[0,s*L]}[k];
   const v=new THREE.Vector3(loc[0],0,loc[1]); v.applyAxisAngle(new THREE.Vector3(0,1,0), Math.atan2(-ST.u.z, ST.u.x));
@@ -277,7 +345,7 @@ async function startAR(){
   refSpace=renderer.xr.getReferenceSpace();
   const viewer=await session.requestReferenceSpace('viewer');
   hitSource=await session.requestHitTestSource({space:viewer});
-  Object.assign(ST,{stage:'A', A:null, floorY:null, u:null, side:'left', closure:null});
+  Object.assign(ST,{stage:'A', A:null, floorY:null, u:null, side:'left', closure:null, seq:null, placed:new Set(), done:{}});
   if(pitchGroup){ scene.remove(pitchGroup); pitchGroup=null; }
   renderer.setAnimationLoop(onFrame); updateUI();
 }
@@ -307,16 +375,18 @@ function onFrame(t, frame){
     const d=new THREE.Vector3(ST.aim.x-ST.A.x,0,ST.aim.z-ST.A.z);
     if(d.length()>1.5){ ST.u=d.normalize(); if(!pitchGroup) buildPitch(); placePitch(); pitchGroup.visible=true; }
   }
-  const tk = {B:'B',C:'C',D:'D',back:'A'}[ST.stage];
-  if(tk && ST.user){
-    const T=cornerWorld(tk), dx=T.x-ST.user.x, dz=T.z-ST.user.z, dist=Math.hypot(dx,dz);
+  const tgt=currentTarget(), tk=tgt&&tgt.id;
+  if(tgt && ST.user){
+    const T=localWorld(tgt.x,tgt.d), dx=T.x-ST.user.x, dz=T.z-ST.user.z, dist=Math.hypot(dx,dz);
     guide.visible=dist>0.4; guide.position.set(ST.user.x, ST.floorY+0.03, ST.user.z); guide.rotation.y=Math.atan2(-dz,dx); guide.scale.x=Math.max(dist-0.34,0.01);
     ring.visible=true; ring.position.set(T.x, ST.floorY+0.03, T.z);
     const on=dist<0.3; ring.material.color.set(on?0x5cf09a:0xffd34d);
-    Object.entries(posts).forEach(([k,g])=>{ g.userData.post.material.color.set(k===tk?(on?0x5cf09a:0xffd34d):0xff7b36); g.userData.post.scale.y = k===tk?1.6:1; g.userData.post.position.y = k===tk?1.6:1; });
+    Object.entries(posts).forEach(([k,g])=>{ const isT=k===tk, b=g.userData.base, corner=k.length===1;
+      g.userData.post.material.color.set(isT?(on?0x5cf09a:0xffd34d): ST.placed.has(k)&&!corner?0x3fbf74: corner?0xff7b36:0x8fd0ff);
+      g.userData.post.scale.y=isT?1.6:1; g.userData.post.position.y=isT?b*1.6:b; });
     const ang=Math.atan2(ST.fwd.x*dz-ST.fwd.z*dx, ST.fwd.x*dx+ST.fwd.z*dz)*180/Math.PI; // + = target to the right
     $('arDist').textContent = dist<10?`${fmt(dist,2)} m`:`${fmt(dist,0)} m`;
-    $('arDir').textContent = on ? (ST.stage==='back'?'You are back at A':`Put cone ${tk} in the ring`) : dist<3 ? 'Look down: put the cone in the ring' : Math.abs(ang)<10 ? 'Straight ahead ▲' : ang>0 ? `Turn right ${fmt(Math.abs(ang),0)}° ▶` : `◀ Turn left ${fmt(Math.abs(ang),0)}°`;
+    $('arDir').textContent = on ? (ST.stage==='back'?'You are back at A':'Put a cone in the ring') : dist<3 ? 'Look down: put the cone in the ring' : Math.abs(ang)<10 ? 'Straight ahead ▲' : ang>0 ? `Turn right ${fmt(Math.abs(ang),0)}° ▶` : `◀ Turn left ${fmt(Math.abs(ang),0)}°`;
     $('arRead').classList.toggle('on',on); if(on&&!ST.wasOn&&navigator.vibrate) navigator.vibrate(200); ST.wasOn=on;
     ST.lastDist=dist;
   } else { guide.visible=false; ring.visible=false; $('arDist').textContent=''; $('arDir').textContent=''; $('arRead').classList.remove('on'); }
@@ -329,6 +399,15 @@ function updateUI(){
   const s=ST.stage, step=$('arStep'), say=$('arSay'), main=$('btnMain'); main.className='go';
   $('btnFlip').hidden = !(s==='dir'||s==='B');
   $('btnBackStep').hidden = s==='A';
+  $('btnSkip').hidden = s!=='seq';
+  $('menu').hidden = s!=='menu'; main.hidden = s==='menu';
+  if(s==='menu'){ step.textContent='Corners done'; say.textContent='What next? Pick one and follow the yellow line to each cone.';
+    const item=(el,key,title,sub)=>{ el.className=ST.done[key]?'done':''; el.innerHTML=`<span>${ST.done[key]?'✓ ':''}${title}</span><small>${sub}</small>`; };
+    item($('mGoals'),'goals','Goals',`4 posts · ${S.goal} m wide`);
+    item($('mCentre'),'centre','Centre line','2 halfway cones + centre spot');
+    item($('mBound'),'boundary','Boundary cones',`${boundaryPts().length} cones · every ${S.space} m`); }
+  if(s==='seq'){ const q=ST.seq, t=q.pts[q.i], name={goals:'Goals',centre:'Centre line',boundary:'Boundary'}[q.key];
+    step.textContent=`${name} · ${q.i+1} of ${q.pts.length}`; say.textContent=`Follow the yellow line to the ${t.label}. Put a cone in the ring.`; main.textContent= q.i===q.pts.length-1?'Placed · back to menu':'Placed · next cone'; main.className='go next'; }
   if(s==='A'){ step.textContent='Cone A'; say.textContent='Put down cone A. Aim the dot at the bottom of the cone and tap Set A.'; main.textContent='Set A'; }
   if(s==='dir'){ step.textContent='Direction'; say.textContent=`Point the dot roughly where you want cone B along the goal line (${S.W} m). The pitch follows the dot.`; main.textContent='Set direction'; }
   if(['B','C','D'].includes(s)){ step.textContent=`Cone ${s}`; say.textContent=`Follow the yellow line on the ground. Put cone ${s} in the ring.`; main.textContent=`Cone ${s} is down`; main.className='go next'; }
@@ -340,11 +419,17 @@ $('btnMain').onclick=()=>{
   else if(s==='dir'){ if(!ST.u) return; ST.stage='B'; }
   else if(s==='B'){ ST.stage='C'; }
   else if(s==='C'){ ST.stage='D'; }
-  else if(s==='D'){ ST.stage='back'; }
+  else if(s==='D'){ ST.stage='menu'; }
+  else if(s==='seq'){ const q=ST.seq; ST.placed.add(q.pts[q.i].id); return seqNext(); }
   else if(s==='back'){ ST.closure=ST.lastDist; ST.stage='done'; session.end(); return; }
   ST.wasOn=false; updateUI();
 };
-$('btnBackStep').onclick=()=>{ const i=ORDER.indexOf(ST.stage); if(i<=0) return; ST.stage=ORDER[i-1];
+function seqNext(){ const q=ST.seq; q.i++; ST.wasOn=false; if(q.i>=q.pts.length){ ST.done[q.key]=true; ST.stage='menu'; } updateUI(); }
+$('btnSkip').onclick=seqNext;
+$('mGoals').onclick=()=>startSeq('goals'); $('mCentre').onclick=()=>startSeq('centre'); $('mBound').onclick=()=>startSeq('boundary');
+$('mFinish').onclick=()=>{ ST.stage='back'; ST.wasOn=false; updateUI(); };
+$('btnBackStep').onclick=()=>{ if(ST.stage==='seq'){ const q=ST.seq; if(q.i>0){ q.i--; ST.placed.delete(q.pts[q.i].id); } else ST.stage='menu'; updateUI(); return; }
+  const i=ORDER.indexOf(ST.stage); if(i<=0) return; ST.stage=ORDER[i-1];
   if(ST.stage==='A'){ ST.A=null; ST.floorY=null; ST.u=null; if(pitchGroup){ scene.remove(pitchGroup); pitchGroup=null; } }
   updateUI(); };
 $('btnFlip').onclick=()=>{ ST.side = ST.side==='left'?'right':'left'; buildPitch(); };
@@ -360,10 +445,13 @@ function drawMini(){
   const P=(x,d)=>[ox+x*sc, up ? oy+h-d*sc : oy+d*sc];
   g.fillStyle='rgba(31,107,58,.85)'; g.fillRect(ox,oy,w,h); g.strokeStyle='#fff'; g.lineWidth=3; g.strokeRect(ox,oy,w,h);
   g.beginPath(); g.moveTo(ox,oy+h/2); g.lineTo(ox+w,oy+h/2); g.stroke();
-  const tk={B:'B',C:'C',D:'D',back:'A'}[ST.stage];
+  const tgt=currentTarget(), tk=tgt&&tgt.id;
   const C={A:P(0,0),B:P(W,0),C:P(W,L),D:P(0,L)};
+  // extra marks (goals, centre, boundary) that have markers
+  [...goalPts(),...centrePts(),...boundaryPts()].forEach(q=>{ if(!posts[q.id]) return; const [x,y]=P(q.x,q.d); g.fillStyle= q.id===tk?'#ffd34d': ST.placed.has(q.id)?'#3fbf74':'#bfe4ff'; g.beginPath(); g.arc(x,y,q.id===tk?9:5,0,7); g.fill(); });
+  if(tgt) C[tk]=P(tgt.x,tgt.d);
   g.font='bold 24px Arial'; g.textAlign='center'; g.textBaseline='middle';
-  Object.entries(C).forEach(([k,[x,y]])=>{ g.fillStyle=k===tk?'#ffd34d':'#ff7b36'; g.beginPath(); g.arc(x,y,k===tk?11:8,0,7); g.fill(); g.fillStyle='#fff'; g.fillText(k, x, y+(y<132?-22:24)); });
+  Object.entries(C).filter(([k])=>k.length===1).forEach(([k,[x,y]])=>{ g.fillStyle=k===tk?'#ffd34d':'#ff7b36'; g.beginPath(); g.arc(x,y,k===tk?11:8,0,7); g.fill(); g.fillStyle='#fff'; g.fillText(k, x, y+(y<132?-22:24)); });
   if(ST.user && ST.u && ST.A){
     const rel=new THREE.Vector3(ST.user.x-ST.A.x,0,ST.user.z-ST.A.z), v=ST.side==='right'?new THREE.Vector3(-ST.u.z,0,ST.u.x):new THREE.Vector3(ST.u.z,0,-ST.u.x);
     const x=rel.dot(ST.u), d=rel.dot(v), [mx,my]=P(x,d);
